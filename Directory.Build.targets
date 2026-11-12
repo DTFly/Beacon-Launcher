@@ -1,0 +1,15 @@
+<Project>
+  <Target Name="GenerateBeaconBuildSecrets"
+          BeforeTargets="CoreCompile"
+          Condition="'$(MSBuildProjectName)' == 'Beacon.Core'">
+    <PropertyGroup>
+      <BeaconSecretsFile>$(IntermediateOutputPath)Generated\BuildSecrets.g.cs</BeaconSecretsFile>
+    </PropertyGroup>
+
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)build\generate-secrets.ps1&quot; -Output &quot;$(BeaconSecretsFile)&quot;" />
+
+    <ItemGroup>
+      <Compile Include="$(BeaconSecretsFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

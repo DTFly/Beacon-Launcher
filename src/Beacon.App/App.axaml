@@ -1,0 +1,16 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Beacon.App.App"
+             RequestedThemeVariant="Light">
+  <Application.Resources>
+    <SolidColorBrush x:Key="AccentBrush" Color="#1F9E91"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#19877B"/>
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#146F66"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E7F5F2"/>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://Beacon.App/Styles/BeaconStyles.axaml"/>
+  </Application.Styles>
+</Application>

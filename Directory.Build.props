@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <VersionPrefix>0.2.0</VersionPrefix>
+    <Version>0.2.0</Version>
+    <AssemblyVersion>0.2.0.0</AssemblyVersion>
+    <FileVersion>0.2.0.0</FileVersion>
+    <Product>Beacon Launcher</Product>
+    <Company>Beacon Launcher</Company>
+    <Authors>Beacon Launcher contributors</Authors>
+    <Copyright>Copyright (C) 2026 Beacon Launcher contributors</Copyright>
+  </PropertyGroup>
+</Project>

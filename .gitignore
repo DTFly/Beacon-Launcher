@@ -1,0 +1,17 @@
+# .NET / IDE
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+*.trx
+*.log
+
+# Build output
+/build/publish/
+
+# OS
+Thumbs.db
+Desktop.ini

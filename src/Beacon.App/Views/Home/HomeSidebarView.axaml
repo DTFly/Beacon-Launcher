@@ -1,0 +1,168 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Beacon.App.Views.Home.HomeSidebarView">
+  <UserControl.Styles>
+    <Style Selector="Button.home-primary">
+      <Setter Property="Height" Value="48"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Foreground" Duration="0:0:0.14"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.14"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.home-primary:pointerover">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.home-primary:pressed">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource AccentPressedBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}"/>
+    </Style>
+    <Style Selector="Button.home-primary /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="Button.home-primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.home-primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}"/>
+    </Style>
+
+    <Style Selector="Button.home-secondary">
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="#1F2937"/>
+      <Setter Property="BorderBrush" Value="#DCE2E9"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.14"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.14"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.home-secondary:pointerover">
+      <Setter Property="Background" Value="#F2F5F8"/>
+      <Setter Property="BorderBrush" Value="#C9D3DE"/>
+    </Style>
+    <Style Selector="Button.home-secondary:pressed">
+      <Setter Property="Background" Value="#E8EDF3"/>
+    </Style>
+    <Style Selector="Button.home-secondary /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#DCE2E9"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="Button.home-secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F2F5F8"/>
+      <Setter Property="BorderBrush" Value="#C9D3DE"/>
+    </Style>
+    <Style Selector="Button.home-secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E8EDF3"/>
+    </Style>
+
+    <Style Selector="Button.account-card">
+      <Setter Property="Height" Value="60"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Margin" Value="0,0,0,12"/>
+      <Setter Property="Padding" Value="14,0"/>
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="#4B5563"/>
+      <Setter Property="BorderBrush" Value="#DCE2E9"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.14"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.14"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.account-card:pointerover">
+      <Setter Property="Background" Value="#F2F5F8"/>
+      <Setter Property="BorderBrush" Value="#C9D3DE"/>
+    </Style>
+    <Style Selector="Button.account-card:pressed">
+      <Setter Property="Background" Value="#E8EDF3"/>
+    </Style>
+    <Style Selector="Button.account-card /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#DCE2E9"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="Button.account-card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F2F5F8"/>
+      <Setter Property="BorderBrush" Value="#C9D3DE"/>
+    </Style>
+    <Style Selector="Button.account-card:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E8EDF3"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="16">
+    <Button Grid.Row="0"
+            x:Name="AccountButton"
+            Classes="account-card"
+            Content="添加账号"
+            Click="OnAccountClick"
+            AutomationProperties.AutomationId="AddAccountButton"/>
+
+    <Button Grid.Row="2"
+            x:Name="LaunchButton"
+            Classes="home-primary"
+            Content="启动游戏"
+            Margin="0,12,0,0"
+            Click="OnLaunchClick"
+            AutomationProperties.AutomationId="LaunchGameButton"/>
+
+    <Grid Grid.Row="3" ColumnDefinitions="*,10,*" Margin="0,10,0,0">
+      <Button Grid.Column="0"
+              x:Name="InstanceSelectButton"
+              Classes="home-secondary"
+              Content="实例选择"
+              Click="OnInstanceSelectClick"
+              AutomationProperties.AutomationId="InstanceSelectButton"/>
+      <Button Grid.Column="2"
+              x:Name="InstanceManageButton"
+              Classes="home-secondary"
+              Content="实例管理"
+              Click="OnInstanceManageClick"
+              AutomationProperties.AutomationId="InstanceManageButton"/>
+    </Grid>
+  </Grid>
+</UserControl>

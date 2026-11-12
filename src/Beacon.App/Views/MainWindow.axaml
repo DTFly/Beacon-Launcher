@@ -1,0 +1,454 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Beacon.App.Views.MainWindow"
+        Title="Beacon Launcher"
+        Width="1120" Height="720"
+        MinWidth="800" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        ExtendClientAreaToDecorationsHint="True"
+        CanResize="True"
+        CanMaximize="False"
+        Background="#F5F7FA">
+  <Window.Styles>
+    <Style Selector="Button.chrome">
+      <Setter Property="Width" Value="46"/>
+      <Setter Property="Height" Value="60"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style Selector="Button.chrome Path">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="Fill" Value="Transparent"/>
+      <Setter Property="Stroke" Value="#4B5563"/>
+      <Setter Property="StrokeThickness" Value="2.4"/>
+      <Setter Property="StrokeLineCap" Value="Round"/>
+      <Setter Property="StrokeJoin" Value="Round"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.chrome:pointerover">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.chrome:pressed">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.chrome /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.chrome:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.chrome:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.chrome Border.chrome-hover">
+      <Setter Property="Width" Value="30"/>
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.12"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.chrome:pointerover Border.chrome-hover">
+      <Setter Property="Background" Value="#EEF1F5"/>
+    </Style>
+    <Style Selector="Button.chrome:pressed Border.chrome-hover">
+      <Setter Property="Background" Value="#E2E7EE"/>
+    </Style>
+    <Style Selector="Button.chrome:pointerover Path">
+      <Setter Property="Stroke" Value="#111827"/>
+    </Style>
+    <Style Selector="Button.chrome Border.minimize-line">
+      <Setter Property="Background" Value="#4B5563"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.chrome:pointerover Border.minimize-line">
+      <Setter Property="Background" Value="#111827"/>
+    </Style>
+    <Style Selector="Button.chrome.close:pointerover Border.chrome-hover">
+      <Setter Property="Background" Value="#D93A2F"/>
+    </Style>
+    <Style Selector="Button.chrome.close:pointerover Path">
+      <Setter Property="Stroke" Value="White"/>
+    </Style>
+    <Style Selector="Button.chrome.close:pressed Border.chrome-hover">
+      <Setter Property="Background" Value="#BF2F26"/>
+    </Style>
+    <Style Selector="Button.chrome.close:pressed Path">
+      <Setter Property="Stroke" Value="White"/>
+    </Style>
+
+    <Style Selector="Button.nav">
+      <Setter Property="Width" Value="96"/>
+      <Setter Property="Height" Value="38"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.16"/>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.09"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.nav:pointerover">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav:pressed">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav.selected">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav.selected:pointerover">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav Border.nav-hover">
+      <Setter Property="Width" Value="80"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.16"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.nav Border.nav-hover StackPanel">
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.nav:pointerover Border.nav-hover">
+      <Setter Property="Background" Value="#F2F5F8"/>
+    </Style>
+    <Style Selector="Button.nav:pressed Border.nav-hover">
+      <Setter Property="Background" Value="#F2F5F8"/>
+    </Style>
+    <Style Selector="Button.nav.selected Border.nav-hover">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav.selected:pointerover Border.nav-hover">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav.selected:pressed Border.nav-hover">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="Foreground" Value="#4B5563"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Foreground" Duration="0:0:0.16"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.nav Path">
+      <Setter Property="Width" Value="17"/>
+      <Setter Property="Height" Value="17"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="Fill" Value="Transparent"/>
+      <Setter Property="Stroke" Value="#5B6675"/>
+      <Setter Property="StrokeThickness" Value="2"/>
+      <Setter Property="StrokeLineCap" Value="Round"/>
+      <Setter Property="StrokeJoin" Value="Round"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Stroke" Duration="0:0:0.16"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.nav:pointerover TextBlock">
+      <Setter Property="Foreground" Value="#111827"/>
+    </Style>
+    <Style Selector="Button.nav:pointerover Path">
+      <Setter Property="Stroke" Value="#111827"/>
+    </Style>
+    <Style Selector="Button.nav.selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Button.nav.selected Path">
+      <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Button.nav:pressed TextBlock">
+      <Setter Property="Foreground" Value="#111827"/>
+    </Style>
+    <Style Selector="Button.nav.selected:pressed TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Button.nav:pressed Path">
+      <Setter Property="Stroke" Value="#111827"/>
+    </Style>
+    <Style Selector="Button.nav.selected:pressed Path">
+      <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+
+    <Style Selector="Button.modal-close">
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#4B5563"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style Selector="Button.modal-close /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="Button.modal-close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F2F5F8"/>
+    </Style>
+    <Style Selector="Button.modal-close:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E8EDF3"/>
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <Border Background="#F5F7FA" BorderBrush="#DCE2E9" BorderThickness="1">
+      <Grid RowDefinitions="60,*">
+        <Border Grid.Row="0"
+                Background="#FFFFFF"
+                BorderBrush="#E4E8EE"
+                BorderThickness="0,0,0,1">
+          <Grid ColumnDefinitions="*,Auto,*">
+            <Border Grid.ColumnSpan="3"
+                    Background="Transparent"
+                    PointerPressed="OnTitleBarPointerPressed"/>
+
+            <Grid Grid.Column="1"
+                  x:Name="NavHost"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+              <Border x:Name="NavIndicator"
+                      Width="80"
+                      Height="32"
+                      Margin="8,0,0,0"
+                      Background="{DynamicResource AccentSoftBrush}"
+                      CornerRadius="4"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center"
+                      IsHitTestVisible="False">
+                <Border.RenderTransform>
+                  <TranslateTransform/>
+                </Border.RenderTransform>
+              </Border>
+
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button x:Name="HomeNavButton"
+                        Classes="nav"
+                        Click="OnNavClick"
+                        AutomationProperties.Name="主页"
+                        AutomationProperties.AutomationId="NavHome">
+                  <Border Classes="nav-hover">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Path Data="M4.2 20 V11.8 Q4.2 10.8 5 10.2 L11.2 4.8 Q12 4.2 12.8 4.8 L19 10.2 Q19.8 10.8 19.8 11.8 V20 H14 V15.5 Q14 14.5 13 14.5 H11 Q10 14.5 10 15.5 V20 Z"/>
+                      <TextBlock Text="主页" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                </Button>
+
+                <Button x:Name="DownloadNavButton"
+                        Classes="nav"
+                        Click="OnNavClick"
+                        AutomationProperties.Name="下载"
+                        AutomationProperties.AutomationId="NavDownloads">
+                  <Border Classes="nav-hover">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Path Data="M12 3.5 V13.5 M7.8 9.3 L12 13.5 L16.2 9.3 M4 14.5 V18.5 Q4 21 6.5 21 H17.5 Q20 21 20 18.5 V14.5"/>
+                      <TextBlock Text="下载" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                </Button>
+
+                <Button x:Name="SettingsNavButton"
+                        Classes="nav"
+                        Click="OnNavClick"
+                        AutomationProperties.Name="设置"
+                        AutomationProperties.AutomationId="NavSettings">
+                  <Border Classes="nav-hover">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Path Data="M10.33 2.55 L13.67 2.55 L13.81 5.24 L15.5 5.94 L17.51 4.14 L19.86 6.49 L18.06 8.5 L18.76 10.19 L21.45 10.33 L21.45 13.67 L18.76 13.81 L18.06 15.5 L19.86 17.51 L17.51 19.86 L15.5 18.06 L13.81 18.76 L13.67 21.45 L10.33 21.45 L10.19 18.76 L8.5 18.06 L6.49 19.86 L4.14 17.51 L5.94 15.5 L5.24 13.81 L2.55 13.67 L2.55 10.33 L5.24 10.19 L5.94 8.5 L4.14 6.49 L6.49 4.14 L8.5 5.94 L10.19 5.24 Z M12 8.8 A3.2 3.2 0 1 0 12 15.2 A3.2 3.2 0 1 0 12 8.8"/>
+                      <TextBlock Text="设置" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                </Button>
+
+                <Button x:Name="MoreNavButton"
+                        Classes="nav"
+                        Click="OnNavClick"
+                        AutomationProperties.Name="更多"
+                        AutomationProperties.AutomationId="NavMore">
+                  <Border Classes="nav-hover">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Path Data="M5.5 3.5 H8.5 A2 2 0 0 1 10.5 5.5 V8.5 A2 2 0 0 1 8.5 10.5 H5.5 A2 2 0 0 1 3.5 8.5 V5.5 A2 2 0 0 1 5.5 3.5 Z M15.5 3.5 H18.5 A2 2 0 0 1 20.5 5.5 V8.5 A2 2 0 0 1 18.5 10.5 H15.5 A2 2 0 0 1 13.5 8.5 V5.5 A2 2 0 0 1 15.5 3.5 Z M5.5 13.5 H8.5 A2 2 0 0 1 10.5 15.5 V18.5 A2 2 0 0 1 8.5 20.5 H5.5 A2 2 0 0 1 3.5 18.5 V15.5 A2 2 0 0 1 5.5 13.5 Z M15.5 13.5 H18.5 A2 2 0 0 1 20.5 15.5 V18.5 A2 2 0 0 1 18.5 20.5 H15.5 A2 2 0 0 1 13.5 18.5 V15.5 A2 2 0 0 1 15.5 13.5 Z"/>
+                      <TextBlock Text="更多" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                </Button>
+              </StackPanel>
+            </Grid>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Stretch">
+              <Button x:Name="MinimizeButton" Classes="chrome"
+                      AutomationProperties.Name="最小化"
+                      AutomationProperties.AutomationId="MinimizeWindow"
+                      Click="OnMinimizeClick">
+                <Border Classes="chrome-hover">
+                  <Border Classes="minimize-line" Width="16" Height="2.2" CornerRadius="0"/>
+                </Border>
+              </Button>
+              <Button x:Name="CloseButton" Classes="chrome close"
+                      AutomationProperties.Name="关闭"
+                      AutomationProperties.AutomationId="CloseWindow"
+                      Click="OnCloseClick">
+                <Border Classes="chrome-hover">
+                  <Path Data="M4 4 L20 20 M20 4 L4 20"/>
+                </Border>
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+          <Border Grid.Column="0"
+                  x:Name="Sidebar"
+                  Width="300"
+                  Background="#FFFFFF"
+                  BorderBrush="#DCE2E9"
+                  BorderThickness="0,0,1,0"
+                  ClipToBounds="True">
+            <TransitioningContentControl x:Name="SidebarHost"
+                                         HorizontalContentAlignment="Stretch"
+                                         VerticalContentAlignment="Stretch"/>
+          </Border>
+
+          <TransitioningContentControl Grid.Column="1"
+                                       x:Name="PageHost"
+                                       HorizontalContentAlignment="Stretch"
+                                       VerticalContentAlignment="Stretch"/>
+        </Grid>
+      </Grid>
+    </Border>
+
+    <Grid x:Name="ModalLayer"
+          IsVisible="False"
+          Background="#66000000">
+      <Border x:Name="ModalPanel"
+              Width="640"
+              Height="440"
+              Background="#FFFFFF"
+              BorderBrush="#DCE2E9"
+              BorderThickness="1"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <Grid RowDefinitions="44,*">
+          <Border Grid.Row="0"
+                  BorderBrush="#E4E8EE"
+                  BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock x:Name="ModalTitleText"
+                         Margin="16,0"
+                         VerticalAlignment="Center"
+                         FontSize="13"
+                         FontWeight="SemiBold"
+                         Foreground="#1F2937"/>
+              <Button Grid.Column="1"
+                      x:Name="ModalCloseButton"
+                      Classes="modal-close"
+                      Margin="0,0,8,0"
+                      Click="OnModalCloseClick"
+                      AutomationProperties.Name="关闭">
+                <Path Data="M4 4 L20 20 M20 4 L4 20"
+                      Width="10"
+                      Height="10"
+                      Stretch="Uniform"
+                      Fill="Transparent"
+                      Stroke="#4B5563"
+                      StrokeThickness="2"
+                      StrokeLineCap="Round"
+                      StrokeJoin="Round"/>
+              </Button>
+            </Grid>
+          </Border>
+
+          <ContentControl Grid.Row="1"
+                          x:Name="ModalHost"
+                          HorizontalContentAlignment="Stretch"
+                          VerticalContentAlignment="Stretch"/>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Border Width="6" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="ResizeW"/>
+    <Border Width="6" HorizontalAlignment="Right" VerticalAlignment="Stretch"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="ResizeE"/>
+    <Border Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Top"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="ResizeN"/>
+    <Border Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="ResizeS"/>
+    <Border Width="10" Height="10" HorizontalAlignment="Left" VerticalAlignment="Top"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="ResizeNW"/>
+    <Border Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Top"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="ResizeNE"/>
+    <Border Width="10" Height="10" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="ResizeSW"/>
+    <Border Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="ResizeSE"/>
+  </Grid>
+</Window>

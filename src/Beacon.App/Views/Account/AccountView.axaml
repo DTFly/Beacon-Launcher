@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Beacon.App.Views.Account.AccountView">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="16">
+    <Grid Grid.Row="0" ColumnDefinitions="*,8,Auto,8,Auto">
+      <TextBox x:Name="NameBox"
+               Classes="dialog-input"
+               PlaceholderText="离线用户名（1-16 个字符）"
+               AutomationProperties.AutomationId="AccountNameBox"/>
+      <Button Grid.Column="2"
+              Classes="dialog-button primary"
+              Content="添加"
+              Click="OnAddClick"
+              AutomationProperties.AutomationId="AccountAddButton"/>
+      <Button Grid.Column="4"
+              x:Name="MicrosoftLoginButton"
+              Classes="dialog-button"
+              Content="微软登录"
+              Click="OnMicrosoftLoginClick"
+              AutomationProperties.AutomationId="AccountMicrosoftLoginButton"/>
+    </Grid>
+
+    <Border Grid.Row="1"
+            x:Name="MicrosoftPanel"
+            IsVisible="False"
+            Background="#F2F5F8"
+            BorderBrush="#DCE2E9"
+            BorderThickness="1"
+            Padding="12"
+            Margin="0,10,0,0">
+      <StackPanel Spacing="8">
+        <TextBlock Text="在浏览器中打开登录页面，输入下面的代码："
+                   Classes="dialog-hint"/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock x:Name="DeviceCodeText"
+                     Classes="dialog-heading"
+                     FontSize="20"
+                     Foreground="{DynamicResource AccentBrush}"
+                     VerticalAlignment="Center"/>
+          <Button Classes="dialog-button"
+                  Content="复制代码"
+                  Click="OnCopyDeviceCodeClick"
+                  AutomationProperties.AutomationId="AccountCopyDeviceCode"/>
+          <Button Classes="dialog-button"
+                  Content="打开登录页面"
+                  Click="OnOpenDevicePageClick"
+                  AutomationProperties.AutomationId="AccountOpenDevicePage"/>
+        </StackPanel>
+        <TextBlock x:Name="DeviceCodeUrlText" Classes="dialog-hint"/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock x:Name="MicrosoftStatusText"
+                     Classes="dialog-hint"
+                     VerticalAlignment="Center"/>
+          <Button Classes="dialog-button"
+                  Content="取消"
+                  Click="OnCancelMicrosoftClick"
+                  AutomationProperties.AutomationId="AccountCancelMicrosoftLogin"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <ScrollViewer Grid.Row="2"
+                  Margin="0,10,0,0"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="AccountList" Spacing="2"/>
+    </ScrollViewer>
+
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" Margin="0,8,0,0">
+      <TextBlock x:Name="StatusText"
+                 Classes="dialog-hint"
+                 VerticalAlignment="Center"/>
+      <Button Grid.Column="1"
+              Classes="dialog-button"
+              Content="删除选中"
+              Margin="0,0,8,0"
+              Click="OnRemoveClick"
+              AutomationProperties.AutomationId="AccountRemoveButton"/>
+      <Button Grid.Column="2"
+              Classes="dialog-button"
+              Content="完成"
+              Click="OnDoneClick"
+              AutomationProperties.AutomationId="AccountDoneButton"/>
+    </Grid>
+  </Grid>
+</UserControl>
