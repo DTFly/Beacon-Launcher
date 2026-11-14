@@ -55,6 +55,29 @@ public sealed class ConfigServiceTests
     }
 
     [Fact]
+    public void Save_persists_launcher_window_size_and_removes_backups()
+    {
+        using var temp = new TempDirectory();
+        var paths = new BlPaths(temp.Path);
+        var service = new ConfigService(paths);
+        var config = service.LoadOrCreate();
+
+        File.WriteAllText(paths.ConfigFile + ".bak", "old backup", Encoding.UTF8);
+        config.LauncherWindowWidth = 1280;
+        config.LauncherWindowHeight = 720;
+        service.Save(config);
+
+        Assert.False(File.Exists(paths.ConfigFile + ".bak"));
+
+        File.WriteAllText(paths.ConfigFile + ".bak", "stale backup", Encoding.UTF8);
+        var loaded = service.LoadOrCreate();
+
+        Assert.Equal(1280, loaded.LauncherWindowWidth);
+        Assert.Equal(720, loaded.LauncherWindowHeight);
+        Assert.False(File.Exists(paths.ConfigFile + ".bak"));
+    }
+
+    [Fact]
     public void Invalid_json_throws_config_exception()
     {
         using var temp = new TempDirectory();

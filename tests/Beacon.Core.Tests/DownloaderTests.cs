@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using Beacon.Core.Build;
 using Beacon.Core.Files;
@@ -130,6 +132,50 @@ public sealed class DownloaderTests
     }
 
     [Fact]
+    public async Task Download_assembles_a_large_file_from_parallel_range_requests()
+    {
+        using var temp = new TempDirectory();
+        var payload = CreatePayload(1024 * 1024);
+        var handler = new RangeHandler(payload);
+        using var client = new HttpClient(handler);
+        var downloader = CreateSegmentedDownloader(client);
+        var item = CreateLargeItem(temp, payload);
+
+        var outcome = await downloader.DownloadAsync(
+            item,
+            MirrorMode.Official,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Downloaded);
+        Assert.Equal(payload.Length, outcome.BytesDownloaded);
+        Assert.Equal(4, handler.RangeRequests);
+        Assert.True(handler.UsesHttp11ForRanges);
+        Assert.Equal(payload, await File.ReadAllBytesAsync(item.Path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Download_reuses_the_full_response_when_a_server_ignores_range()
+    {
+        using var temp = new TempDirectory();
+        var payload = CreatePayload(1024 * 1024);
+        var handler = new StubHandler((_, _) => Task.FromResult(Binary(payload)));
+        using var client = new HttpClient(handler);
+        var downloader = CreateSegmentedDownloader(client);
+        var item = CreateLargeItem(temp, payload);
+
+        var outcome = await downloader.DownloadAsync(
+            item,
+            MirrorMode.Official,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Downloaded);
+        Assert.Equal(1, handler.Requests);
+        Assert.Equal(payload, await File.ReadAllBytesAsync(item.Path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Auto_mode_falls_back_to_official_after_a_mirror_404()
     {
         using var temp = new TempDirectory();
@@ -227,7 +273,8 @@ public sealed class DownloaderTests
             {
                 MaxAttempts = 3,
                 BaseRetryDelay = TimeSpan.Zero,
-                AttemptTimeout = TimeSpan.FromSeconds(20),
+                ResponseHeadersTimeout = TimeSpan.FromSeconds(20),
+                IdleTimeout = TimeSpan.FromSeconds(20),
             });
 
     private static RepairItem CreateItem(
@@ -244,6 +291,37 @@ public sealed class DownloaderTests
             size,
             "a.jar");
 
+    private static Downloader CreateSegmentedDownloader(HttpClient client) =>
+        new(
+            client,
+            maxConcurrency: 4,
+            new DownloaderOptions
+            {
+                MaxAttempts = 2,
+                BaseRetryDelay = TimeSpan.Zero,
+                ResponseHeadersTimeout = TimeSpan.FromSeconds(10),
+                IdleTimeout = TimeSpan.FromSeconds(10),
+                SegmentedDownloadThreshold = 256 * 1024,
+                MinSegmentSize = 64 * 1024,
+                MaxSegments = 4,
+            });
+
+    private static RepairItem CreateLargeItem(TempDirectory temp, byte[] payload) =>
+        new(
+            Path.Combine(temp.Path, "libraries", "large.bin"),
+            RepairItemKind.Library,
+            "https://piston-data.mojang.com/v1/objects/x/large.bin",
+            Convert.ToHexString(SHA1.HashData(payload)).ToLowerInvariant(),
+            payload.Length,
+            "large.bin");
+
+    private static byte[] CreatePayload(int size)
+    {
+        var payload = new byte[size];
+        new Random(42).NextBytes(payload);
+        return payload;
+    }
+
     private static HttpResponseMessage Text(
         string text,
         HttpStatusCode statusCode = HttpStatusCode.OK) =>
@@ -252,11 +330,66 @@ public sealed class DownloaderTests
             Content = new ByteArrayContent(Encoding.UTF8.GetBytes(text)),
         };
 
+    private static HttpResponseMessage Binary(byte[] payload) =>
+        new(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(payload),
+        };
+
     private static HttpResponseMessage Redirect(string location)
     {
         var response = new HttpResponseMessage(HttpStatusCode.Redirect);
         response.Headers.Location = new Uri(location);
         return response;
+    }
+
+    private sealed class RangeHandler : HttpMessageHandler
+    {
+        private readonly byte[] _payload;
+        private int _requests;
+        private int _rangeRequests;
+        private int _nonHttp11Ranges;
+
+        public RangeHandler(byte[] payload)
+        {
+            _payload = payload;
+        }
+
+        public int Requests => Volatile.Read(ref _requests);
+
+        public int RangeRequests => Volatile.Read(ref _rangeRequests);
+
+        public bool UsesHttp11ForRanges => Volatile.Read(ref _nonHttp11Ranges) == 0;
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _requests);
+
+            var range = request.Headers.Range?.Ranges.FirstOrDefault();
+            if (range?.From is not { } from)
+                return Task.FromResult(Binary(_payload));
+
+            var to = Math.Min(range.To ?? _payload.Length - 1, _payload.Length - 1);
+            if (from < 0 || from >= _payload.Length || to < from)
+            {
+                return Task.FromResult(new HttpResponseMessage(
+                    HttpStatusCode.RequestedRangeNotSatisfiable));
+            }
+
+            if (request.Version != HttpVersion.Version11)
+                Interlocked.Increment(ref _nonHttp11Ranges);
+
+            Interlocked.Increment(ref _rangeRequests);
+            var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+            {
+                Content = new ByteArrayContent(_payload[(int)from..(int)(to + 1)]),
+            };
+            response.Content.Headers.ContentRange =
+                new ContentRangeHeaderValue(from, to, _payload.Length);
+            return Task.FromResult(response);
+        }
     }
 
     private sealed class StubHandler : HttpMessageHandler

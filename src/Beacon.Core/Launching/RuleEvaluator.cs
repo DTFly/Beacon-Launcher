@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
@@ -47,7 +48,7 @@ internal static class RuleEvaluator
             if (rule.ValueKind != JsonValueKind.Object || !Matches(rule, context))
                 continue;
 
-            var action = GetString(rule, "action");
+            var action = rule.GetString( "action");
             allowed = string.Equals(action, "allow", StringComparison.OrdinalIgnoreCase);
         }
 
@@ -58,7 +59,7 @@ internal static class RuleEvaluator
     {
         if (rule.TryGetProperty("os", out var os) && os.ValueKind == JsonValueKind.Object)
         {
-            var osName = GetString(os, "name");
+            var osName = os.GetString( "name");
             if (!string.IsNullOrWhiteSpace(osName) &&
                 !string.Equals(osName, "universal", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(osName, context.OsName, StringComparison.OrdinalIgnoreCase))
@@ -66,7 +67,7 @@ internal static class RuleEvaluator
                 return false;
             }
 
-            var arch = GetString(os, "arch");
+            var arch = os.GetString( "arch");
             if (!string.IsNullOrWhiteSpace(arch) && !ArchMatches(arch, context.Architecture))
                 return false;
 
@@ -129,9 +130,4 @@ internal static class RuleEvaluator
 
         return true;
     }
-
-    public static string? GetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
 }

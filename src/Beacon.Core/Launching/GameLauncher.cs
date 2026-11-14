@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -36,7 +37,7 @@ public sealed class GameLauncher
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture);
         return Path.Combine(
             _paths.LogsDirectory,
-            $"game-{SafeFilePart(plan.VersionName)}-{stamp}.log");
+            $"game-{PathUtility.SanitizeFileName(plan.VersionName, "game", maxLength: 60)}-{stamp}.log");
     }
 
     public async Task<GameLaunchResult> LaunchAsync(
@@ -77,7 +78,7 @@ public sealed class GameLauncher
         await log.WriteLineAsync($"工作目录: {plan.GameDirectory}");
         await log.WriteLineAsync($"本地库文件: 解压 {extractedNatives} 个到 {plan.NativesDirectory}");
         await log.WriteLineAsync("命令:");
-        await log.WriteLineAsync(Redact(plan.CommandPreview, plan.Session.AccessToken));
+        await log.WriteLineAsync(LogRedaction.Redact(plan.CommandPreview, plan.Session.AccessToken));
         await log.WriteLineAsync("---- 游戏输出 ----");
 
         var startInfo = new ProcessStartInfo
@@ -116,7 +117,7 @@ public sealed class GameLauncher
 
             void Publish(string line)
             {
-                var safeLine = Redact(line, plan.Session.AccessToken);
+                var safeLine = LogRedaction.Redact(line, plan.Session.AccessToken);
                 lock (gate)
                 {
                     if (recent.Count == MaxRecentLines)
@@ -299,18 +300,4 @@ public sealed class GameLauncher
         return newest?.FullName;
     }
 
-    private static string Redact(string value, string accessToken) =>
-        string.IsNullOrEmpty(accessToken)
-            ? value
-            : value.Replace(accessToken, "***", StringComparison.Ordinal);
-
-    private static string SafeFilePart(string value)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var chars = value.Trim().Select(c => invalid.Contains(c) ? '_' : c).ToArray();
-        var safe = new string(chars);
-        if (safe.Length == 0)
-            safe = "game";
-        return safe.Length <= 60 ? safe : safe[..60];
-    }
 }

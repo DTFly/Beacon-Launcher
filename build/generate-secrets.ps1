@@ -5,7 +5,16 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Local build secret lives in build/secrets.local.ps1 (ignored by git).
+if ([string]::IsNullOrWhiteSpace($env:BEACON_MS_CLIENT_ID)) {
+    $localSecrets = Join-Path $PSScriptRoot "secrets.local.ps1"
+    if (Test-Path -LiteralPath $localSecrets) {
+        . $localSecrets
+    }
+}
+
 $msClientId = [string]$env:BEACON_MS_CLIENT_ID
+$curseForgeApiKey = [string]$env:BEACON_CURSEFORGE_API_KEY
 
 function ConvertTo-Base64([string]$value) {
     if ([string]::IsNullOrEmpty($value)) {
@@ -27,6 +36,7 @@ namespace Beacon.Core.Build;
 internal static class GeneratedBuildSecrets
 {
     public const string MsClientIdBase64 = "$(ConvertTo-Base64 $msClientId)";
+    public const string CurseForgeApiKeyBase64 = "$(ConvertTo-Base64 $curseForgeApiKey)";
 }
 "@
 

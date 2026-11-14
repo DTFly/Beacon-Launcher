@@ -33,6 +33,8 @@ public sealed class ConfigService
             if (config.SchemaVersion != 1)
                 throw new ConfigException(_paths.ConfigFile, $"不支持的配置版本：{config.SchemaVersion}。");
 
+            // 旧版本落盘时产生的备份文件，读取成功后清理。
+            TryDelete(_paths.ConfigFile + ".bak");
             return config;
         }
         catch (JsonException ex)
@@ -52,16 +54,26 @@ public sealed class ConfigService
         try
         {
             File.WriteAllText(tempFile, json, Utf8NoBom);
-
-            if (File.Exists(_paths.ConfigFile))
-                File.Copy(_paths.ConfigFile, _paths.ConfigFile + ".bak", overwrite: true);
-
             File.Move(tempFile, _paths.ConfigFile, overwrite: true);
+            TryDelete(_paths.ConfigFile + ".bak");
         }
         finally
         {
             if (File.Exists(tempFile))
                 File.Delete(tempFile);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 清理失败不应影响配置读写。
         }
     }
 

@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.Runtime.InteropServices;
 
 namespace Beacon.Core.Launching;
@@ -9,7 +10,7 @@ internal static class NativeClassifier
         if (string.IsNullOrWhiteSpace(mavenName))
             return null;
 
-        var name = StripExtension(mavenName);
+        var name = PathUtility.StripMavenExtension(mavenName);
         var parts = name.Split(':');
         return parts.Length >= 4 && !string.IsNullOrWhiteSpace(parts[3]) ? parts[3] : null;
     }
@@ -61,9 +62,4 @@ internal static class NativeClassifier
         };
     }
 
-    private static string StripExtension(string name)
-    {
-        var at = name.IndexOf('@');
-        return at >= 0 ? name[..at] : name;
-    }
 }

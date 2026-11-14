@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -95,7 +96,7 @@ public sealed partial class LaunchPlanBuilder
         var gameDirectory = Path.GetFullPath(summary.Isolated ? versionDirectory : folder.Path);
         var assetsDirectory = Path.GetFullPath(Path.Combine(folder.Path, "assets"));
         var librariesDirectory = Path.GetFullPath(Path.Combine(folder.Path, "libraries"));
-        var nativesDirectory = Path.Combine(_paths.NativesDirectory, SafeName(folder.Id), SafeName(summary.FolderName));
+        var nativesDirectory = Path.Combine(_paths.NativesDirectory, PathUtility.SanitizeFileName(folder.Id, "unnamed", trimTrailingDots: true), PathUtility.SanitizeFileName(summary.FolderName, "unnamed", trimTrailingDots: true));
         var mainClass = string.IsNullOrWhiteSpace(definition.MainClass)
             ? throw new LaunchPlanException($"版本 {summary.FolderName} 没有 mainClass，无法生成启动计划。")
             : definition.MainClass;
@@ -674,15 +675,7 @@ public sealed partial class LaunchPlanBuilder
         arguments.AddRange(gameArguments);
 
         return string.Join(' ', arguments.Select(argument =>
-            QuoteArgument(Redact(argument, accessToken))));
-    }
-
-    private static string Redact(string value, string accessToken)
-    {
-        if (string.IsNullOrEmpty(accessToken))
-            return value;
-
-        return value.Replace(accessToken, "***", StringComparison.Ordinal);
+            QuoteArgument(LogRedaction.Redact(argument, accessToken))));
     }
 
     private static string QuoteArgument(string argument)
@@ -695,19 +688,6 @@ public sealed partial class LaunchPlanBuilder
 
         return "\"" + argument.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
     }
-
-    private static string SafeName(string value)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var chars = value.Select(c => invalid.Contains(c) ? '_' : c).ToArray();
-        var result = new string(chars).Trim().TrimEnd('.');
-        return string.IsNullOrWhiteSpace(result) ? "unnamed" : result;
-    }
-
-    private static string? GetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
 
     [GeneratedRegex(@"\$\{([^}]+)\}", RegexOptions.CultureInvariant)]
     private static partial Regex PlaceholderRegex();

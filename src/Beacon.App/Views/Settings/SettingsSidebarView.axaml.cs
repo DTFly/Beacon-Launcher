@@ -1,3 +1,4 @@
+using Beacon.App.Controls;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -32,7 +33,7 @@ public partial class SettingsSidebarView : UserControl
         if (SelectionIndicator.RenderTransform is TranslateTransform transform)
             transform.Transitions = BeaconAnimations.VerticalSlide();
 
-        Loaded += (_, _) => MoveIndicator(_selectedIndex);
+        Loaded += (_, _) => SidebarSelectionIndicator.Move(_items[_selectedIndex], SettingsItemsRoot, SelectionIndicator.RenderTransform as TranslateTransform);
         Select(0);
     }
 
@@ -63,17 +64,8 @@ public partial class SettingsSidebarView : UserControl
                 _items[i].Classes.Remove("selected");
         }
 
-        MoveIndicator(index);
+        SidebarSelectionIndicator.Move(_items[index], SettingsItemsRoot, SelectionIndicator.RenderTransform as TranslateTransform);
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void MoveIndicator(int index)
-    {
-        if (SelectionIndicator.RenderTransform is not TranslateTransform transform)
-            return;
-
-        var position = _items[index].TranslatePoint(new Point(0, 0), SettingsItemsRoot);
-        if (position is { } point)
-            transform.Y = point.Y;
-    }
 }

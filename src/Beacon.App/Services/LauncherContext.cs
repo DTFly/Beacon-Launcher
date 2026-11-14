@@ -1,9 +1,11 @@
+using System.Net;
 using Beacon.Core.Auth;
 using Beacon.Core.Configuration;
 using Beacon.Core.Files;
 using Beacon.Core.GameFolders;
 using Beacon.Core.Install;
 using Beacon.Core.Launching;
+using Beacon.Core.Mods;
 using Beacon.Core.Versions;
 
 namespace Beacon.App.Services;
@@ -28,26 +30,38 @@ public sealed class LauncherContext
         RepairPlanner = new RepairPlanner(FolderService, Scanner, ConfigService);
 
         Http = Downloader.CreateHttpClient();
-        FileDownloader = new Downloader(Http, maxConcurrency: 8);
-        Manifests = new VersionManifestClient(Http);
-        LoaderMeta = new LoaderMetaClient(Http);
+        FileDownloader = new Downloader(Http, maxConcurrency: 16);
         Repair = new RepairService(RepairPlanner, FileDownloader);
-        Installer = new VanillaInstallService(
-            FolderService,
-            Manifests,
-            RepairPlanner,
-            Repair,
+        Installer = new GameInstallService(
+            Paths,
+            Http,
             FileDownloader,
-            Isolation,
-            Settings);
-        LoaderInstaller = new LoaderInstallService(
             FolderService,
+            ConfigService);
+        Instances = new InstanceManager(Paths, ConfigService);
+
+        // Mod 元数据是小型 JSON 请求，使用独立的系统 HTTP 客户端，
+        // 避免下载器为大数据连接做的地址逐个探测拖慢首屏。
+        // Mod API 的 JSON 很大（CurseForge 搜索单页约 550 KB），
+        // 开启自动解压后实际传输通常只有几十 KB。
+        ModHttp = new HttpClient(new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            ConnectTimeout = TimeSpan.FromSeconds(15),
+            MaxConnectionsPerServer = 16,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(30),
+        };
+        ModCatalog = new ModCatalog(ModHttp, Paths.ModCacheDirectory);
+        Mods = new ModInstallService(ModCatalog, FileDownloader);
+        Modpacks = new ModpackInstallService(
+            ModCatalog,
+            FileDownloader,
             Installer,
-            LoaderMeta,
-            RepairPlanner,
-            Repair,
-            Isolation,
-            Settings);
+            Paths.TempDirectory);
+        ModIcons = new ModIconLoader(ModHttp, Paths.ModIconCacheDirectory);
     }
 
     public BlPaths Paths { get; }
@@ -64,11 +78,14 @@ public sealed class LauncherContext
     public RepairPlanner RepairPlanner { get; }
     public HttpClient Http { get; }
     public Downloader FileDownloader { get; }
-    public VersionManifestClient Manifests { get; }
-    public LoaderMetaClient LoaderMeta { get; }
     public RepairService Repair { get; }
-    public VanillaInstallService Installer { get; }
-    public LoaderInstallService LoaderInstaller { get; }
+    public GameInstallService Installer { get; }
+    public InstanceManager Instances { get; }
+    public HttpClient ModHttp { get; }
+    public ModCatalog ModCatalog { get; }
+    public ModInstallService Mods { get; }
+    public ModpackInstallService Modpacks { get; }
+    public ModIconLoader ModIcons { get; }
 
     public GameFolder? SelectedFolder { get; private set; }
     public VersionSummary? SelectedVersion { get; private set; }

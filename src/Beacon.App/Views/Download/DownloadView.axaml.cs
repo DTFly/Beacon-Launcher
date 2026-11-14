@@ -1,10 +1,14 @@
-using System.Diagnostics;
+using Beacon.App.Ui;
+using Beacon.Core.Utilities;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Labs.AnimatedImage;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beacon.App.Animations;
@@ -12,6 +16,7 @@ using Beacon.App.Services;
 using Beacon.Core.Files;
 using Beacon.Core.GameFolders;
 using Beacon.Core.Install;
+using Beacon.Core.Mods;
 using Beacon.Core.Versions;
 
 namespace Beacon.App.Views.Download;
@@ -21,16 +26,20 @@ public partial class DownloadView : UserControl
     private const double DetailsCardWidth = 360;
     private const double DetailsCardGap = 28;
 
-    private static readonly IBrush NormalBrush =
-        new SolidColorBrush(Color.Parse("#1F2937"));
-
-    private static readonly IBrush ErrorBrush =
-        new SolidColorBrush(Color.Parse("#B42318"));
+    private static readonly IBrush NormalBrush = new SolidColorBrush(Color.Parse("#1F2937"));
+    private static readonly IBrush HintBrush = new SolidColorBrush(Color.Parse("#8A919C"));
+    private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.Parse("#B42318"));
 
     private readonly LauncherContext _context;
+    private readonly Dictionary<DownloadSection, ModDownloadView> _contentViews = [];
+    private ModDownloadView? _activeContentView;
+    private Bitmap? _iconRelease;
+    private Bitmap? _iconSnapshot;
+    private IAnimatedBitmap? _iconSnapshotAnimated;
+    private Bitmap? _iconAprilFools;
+    private Bitmap? _iconOld;
     private List<ManifestVersionItem> _allVersions = [];
     private ManifestVersionItem? _selected;
-    private VersionManifest? _manifest;
     private DownloadSection _section = DownloadSection.Vanilla;
     private string _filter = "release";
     private string _search = string.Empty;
@@ -39,19 +48,24 @@ public partial class DownloadView : UserControl
     private bool _loading;
     private bool _installing;
     private bool _clearingSelection;
-    private ListBoxItem? _pressedSelectedItem;
     private TranslateTransform? _detailsTransform;
     private CancellationTokenSource? _installCts;
 
     private LoaderKind? _selectedLoader;
     private string? _selectedLoaderVersion;
+    private string _instanceName = string.Empty;
+    private bool _instanceNameAuto;
+    private bool _updatingInstanceName;
     private bool _fabricExpanded;
-    private bool _quiltExpanded;
+    private bool _forgeExpanded;
+    private bool _neoForgeExpanded;
     private bool _fabricLoaded;
-    private bool _quiltLoaded;
+    private bool _forgeLoaded;
+    private bool _neoForgeLoaded;
     private CancellationTokenSource? _loaderCts;
     private RotateTransform? _fabricChevronTransform;
-    private RotateTransform? _quiltChevronTransform;
+    private RotateTransform? _forgeChevronTransform;
+    private RotateTransform? _neoForgeChevronTransform;
 
     private sealed record LoaderVersionSelection(LoaderKind Loader, string Version);
 
@@ -72,30 +86,31 @@ public partial class DownloadView : UserControl
         }
 
         FabricLoaderPanel.Transitions = BeaconAnimations.LoaderPanel();
-        QuiltLoaderPanel.Transitions = BeaconAnimations.LoaderPanel();
+        ForgeLoaderPanel.Transitions = BeaconAnimations.LoaderPanel();
+        NeoForgeLoaderPanel.Transitions = BeaconAnimations.LoaderPanel();
         if (FabricChevron.RenderTransform is RotateTransform fabricChevron)
         {
             fabricChevron.Transitions = BeaconAnimations.Chevron();
             _fabricChevronTransform = fabricChevron;
         }
 
-        if (QuiltChevron.RenderTransform is RotateTransform quiltChevron)
+        if (ForgeChevron.RenderTransform is RotateTransform forgeChevron)
         {
-            quiltChevron.Transitions = BeaconAnimations.Chevron();
-            _quiltChevronTransform = quiltChevron;
+            forgeChevron.Transitions = BeaconAnimations.Chevron();
+            _forgeChevronTransform = forgeChevron;
         }
 
-        // 再次点击已选中的版本时取消选择；等 ListBox 处理完释放事件后再清除，
-        // 避免被 ListBox 自己的选择逻辑重新选中。
-        VersionList.AddHandler(
-            PointerPressedEvent,
-            OnVersionListPointerPressed,
-            RoutingStrategies.Tunnel);
-        VersionList.AddHandler(
-            PointerReleasedEvent,
-            OnVersionListPointerReleased,
-            RoutingStrategies.Bubble,
-            handledEventsToo: true);
+        if (NeoForgeChevron.RenderTransform is RotateTransform neoForgeChevron)
+        {
+            neoForgeChevron.Transitions = BeaconAnimations.Chevron();
+            _neoForgeChevronTransform = neoForgeChevron;
+        }
+
+        _iconRelease = LoadAsset("VersionRelease.png");
+        _iconSnapshot = LoadAsset("VersionSnapshot.png");
+        _iconSnapshotAnimated = LoadAnimatedAsset("VersionSnapshot.gif");
+        _iconAprilFools = LoadAsset("VersionAprilFools.png");
+        _iconOld = LoadAsset("VersionOld.png");
 
         _context.StateChanged += OnContextStateChanged;
         UpdateTargetFolder();
@@ -107,16 +122,20 @@ public partial class DownloadView : UserControl
         base.OnAttachedToVisualTree(e);
         _attached = true;
 
-        if (_section == DownloadSection.Vanilla && _manifest is not null && !_installing)
+        if (_section == DownloadSection.Vanilla && _allVersions.Count > 0 && !_installing)
             ClearSelection();
 
-        if (_section == DownloadSection.Vanilla && _manifest is null && !_loading)
+        if (_section == DownloadSection.Vanilla && _allVersions.Count == 0 && !_loading)
             _ = LoadManifestAsync();
+
+        if (_section != DownloadSection.Vanilla)
+            _activeContentView?.Activate();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = false;
+        _activeContentView?.Deactivate();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -124,7 +143,6 @@ public partial class DownloadView : UserControl
     {
         var sectionChanged = _section != section;
         _section = section;
-        var title = DownloadSectionInfo.Title(section);
 
         if (section != DownloadSection.Vanilla)
         {
@@ -133,16 +151,38 @@ public partial class DownloadView : UserControl
             ErrorPanel.IsVisible = false;
             Loader.IsActive = false;
             InstallLoader.IsActive = false;
-            PlaceholderPanel.IsVisible = true;
-            PlaceholderTitle.Text = "尚未接入";
-            PlaceholderText.Text =
-                $"“{title}”的下载源还在后续里程碑中；当前可以先安装“原版游戏”。";
+            PlaceholderPanel.IsVisible = false;
+            CategoryHost.IsVisible = true;
+
+            _activeContentView?.Deactivate();
+            if (!_contentViews.TryGetValue(section, out var contentView))
+            {
+                var kind = section switch
+                {
+                    DownloadSection.Modpack => ContentKind.Modpack,
+                    DownloadSection.ResourcePack => ContentKind.ResourcePack,
+                    DownloadSection.DataPack => ContentKind.DataPack,
+                    DownloadSection.ShaderPack => ContentKind.Shader,
+                    DownloadSection.Map => ContentKind.World,
+                    _ => ContentKind.Mod,
+                };
+                contentView = new ModDownloadView(_context, kind);
+                _contentViews[section] = contentView;
+            }
+
+            _activeContentView = contentView;
+            CategoryHost.Content = contentView;
+            contentView.Activate();
             return;
         }
 
+        CategoryHost.IsVisible = false;
+        _activeContentView?.Deactivate();
+        _activeContentView = null;
+
         PlaceholderPanel.IsVisible = false;
 
-        if (_manifest is not null)
+        if (_allVersions.Count > 0)
         {
             ShowBrowser();
             if (sectionChanged)
@@ -181,15 +221,15 @@ public partial class DownloadView : UserControl
         try
         {
             var mirror = MirrorResolver.Parse(_context.Settings.Get().Mirror);
-            var manifest = await _context.Manifests.GetAsync(mirror);
-            _manifest = manifest;
-            _allVersions = manifest.Versions
-                .Select(entry => new ManifestVersionItem(
-                    entry.Id,
-                    entry.Type,
-                    TypeLabel(entry.Type),
-                    ReleaseText(entry),
-                    entry))
+            var versions = await _context.Installer
+                .GetMinecraftVersionsAsync(
+                    includeSnapshots: true,
+                    mirror,
+                    CancellationToken.None)
+                .ConfigureAwait(true);
+
+            _allVersions = versions
+                .Select(CreateVersionItem)
                 .ToList();
             ApplyFilter();
 
@@ -313,54 +353,11 @@ public partial class DownloadView : UserControl
 
         ResetLoaderSection();
         _selected = item;
-        SelectedVersionText.Text = item.Id;
-        SelectedVersionMetaText.Text = $"{item.TypeLabel} · {item.ReleaseText}";
-        ShowActionStatus(string.Empty);
+        _instanceNameAuto = true;
+        _instanceName = string.Empty;
+        UpdateInstanceNameFromDefault();
         UpdateTargetFolder();
         SetDetailsVisible(true);
-        SetLoaderPanel(LoaderKind.Fabric, expanded: true);
-    }
-
-    private void OnVersionListPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        _pressedSelectedItem = null;
-
-        if (!e.GetCurrentPoint(VersionList).Properties.IsLeftButtonPressed ||
-            e.Source is not Visual source)
-        {
-            return;
-        }
-
-        var item = source.FindAncestorOfType<ListBoxItem>(includeSelf: true);
-        if (item is { IsSelected: true })
-            _pressedSelectedItem = item;
-    }
-
-    private void OnVersionListPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        var pressed = _pressedSelectedItem;
-        _pressedSelectedItem = null;
-
-        if (pressed is null ||
-            e.GetCurrentPoint(VersionList).Properties.PointerUpdateKind !=
-            PointerUpdateKind.LeftButtonReleased ||
-            e.Source is not Visual source)
-        {
-            return;
-        }
-
-        var released = source.FindAncestorOfType<ListBoxItem>(includeSelf: true);
-        if (!ReferenceEquals(released, pressed))
-            return;
-
-        var selected = pressed.DataContext;
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                if (ReferenceEquals(VersionList.SelectedItem, selected))
-                    ClearSelection();
-            },
-            DispatcherPriority.Input);
     }
 
     private void ClearSelection()
@@ -376,10 +373,10 @@ public partial class DownloadView : UserControl
         }
 
         _selected = null;
-        SelectedVersionText.Text = "选择一个版本";
+        _instanceNameAuto = true;
+        SetInstanceName(string.Empty);
         SelectedVersionMetaText.Text = string.Empty;
         InstallButton.IsEnabled = false;
-        ShowActionStatus(string.Empty);
         ResetLoaderSection();
         SetDetailsVisible(false);
     }
@@ -398,18 +395,121 @@ public partial class DownloadView : UserControl
             _detailsTransform.X = visible ? 0 : 12;
     }
 
+    private void UpdateInstanceNameFromDefault()
+    {
+        if (!_instanceNameAuto || _selected is not { } item)
+            return;
+
+        var loader = _selectedLoader ?? LoaderKind.Vanilla;
+        var name = GameInstallService.GetDefaultInstanceName(item.Id, loader);
+        if (_context.SelectedFolder is { Exists: true } folder)
+        {
+            try
+            {
+                name = _context.Installer.GetAvailableInstanceName(folder, name);
+            }
+            catch
+            {
+                // 名称探测失败时保留默认名，安装阶段还会再校验一次。
+            }
+        }
+
+        SetInstanceName(name);
+    }
+
+    private void SetInstanceName(string name)
+    {
+        _instanceName = name;
+        _updatingInstanceName = true;
+        try
+        {
+            InstanceNameBox.Text = name;
+            InstanceNameBox.CaretIndex = name.Length;
+        }
+        finally
+        {
+            _updatingInstanceName = false;
+        }
+
+        InstanceNameErrorText.IsVisible = false;
+        UpdateInstanceHeader();
+        UpdateInstallButtonLabel();
+    }
+
+    private void OnInstanceNameTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (_updatingInstanceName)
+            return;
+
+        var name = (InstanceNameBox.Text ?? string.Empty).Trim();
+        if (!string.Equals(name, _instanceName, StringComparison.Ordinal))
+        {
+            _instanceName = name;
+            _instanceNameAuto = false;
+        }
+
+        InstanceNameErrorText.IsVisible = false;
+        UpdateInstanceHeader();
+        UpdateInstallButtonLabel();
+    }
+
+    private void UpdateInstanceHeader()
+    {
+        if (_selected is not { } item)
+            return;
+
+        var parts = new List<string>();
+        if (!string.Equals(_instanceName, item.Id, StringComparison.Ordinal))
+            parts.Add($"Minecraft {item.Id}");
+        parts.Add(item.TypeLabel);
+        parts.Add(item.ReleaseText);
+
+        if (_selectedLoader is { } loader)
+        {
+            var loaderName = loader.DisplayName();
+            parts.Add(_selectedLoaderVersion is { } version
+                ? $"{loaderName} {version}"
+                : loaderName);
+        }
+        else
+        {
+            parts.Add("原版");
+        }
+
+        SelectedVersionMetaText.Text = string.Join(" · ", parts);
+    }
+
+    private void ShowInstanceNameError(string message)
+    {
+        InstanceNameErrorText.Text = message;
+        InstanceNameErrorText.IsVisible = true;
+    }
+
+    private bool InstanceNameExists(GameFolder folder, string name) =>
+        _context.Instances.List(folder).Any(version =>
+            string.Equals(version.FolderName, name, StringComparison.OrdinalIgnoreCase));
+
     private void OnFabricLoaderClick(object? sender, RoutedEventArgs e) =>
         ToggleLoaderPanel(LoaderKind.Fabric);
 
-    private void OnQuiltLoaderClick(object? sender, RoutedEventArgs e) =>
-        ToggleLoaderPanel(LoaderKind.Quilt);
+    private void OnForgeLoaderClick(object? sender, RoutedEventArgs e) =>
+        ToggleLoaderPanel(LoaderKind.Forge);
+
+    private void OnNeoForgeLoaderClick(object? sender, RoutedEventArgs e) =>
+        ToggleLoaderPanel(LoaderKind.NeoForge);
 
     private void ToggleLoaderPanel(LoaderKind loader)
     {
         if (_selected is null)
             return;
 
-        var expanded = loader == LoaderKind.Fabric ? _fabricExpanded : _quiltExpanded;
+        var expanded = loader switch
+        {
+            LoaderKind.Fabric => _fabricExpanded,
+            LoaderKind.Forge => _forgeExpanded,
+            _ => _neoForgeExpanded,
+        };
+
         SetLoaderPanel(loader, !expanded);
     }
 
@@ -420,16 +520,16 @@ public partial class DownloadView : UserControl
 
         if (expanded)
         {
-            if (loader == LoaderKind.Fabric && _quiltExpanded)
-                SetLoaderPanel(LoaderKind.Quilt, expanded: false);
-            else if (loader == LoaderKind.Quilt && _fabricExpanded)
+            if (loader != LoaderKind.Fabric)
                 SetLoaderPanel(LoaderKind.Fabric, expanded: false);
+            if (loader != LoaderKind.Forge)
+                SetLoaderPanel(LoaderKind.Forge, expanded: false);
+            if (loader != LoaderKind.NeoForge)
+                SetLoaderPanel(LoaderKind.NeoForge, expanded: false);
         }
 
-        var panel = loader == LoaderKind.Fabric ? FabricLoaderPanel : QuiltLoaderPanel;
-        var chevron = loader == LoaderKind.Fabric
-            ? _fabricChevronTransform
-            : _quiltChevronTransform;
+        var panel = LoaderPanel(loader);
+        var chevron = LoaderChevron(loader);
 
         panel.MaxHeight = expanded ? 200 : 0;
         panel.Opacity = expanded ? 1 : 0;
@@ -438,16 +538,31 @@ public partial class DownloadView : UserControl
         if (chevron is not null)
             chevron.Angle = expanded ? 90 : 0;
 
-        if (loader == LoaderKind.Fabric)
-            _fabricExpanded = expanded;
-        else
-            _quiltExpanded = expanded;
+        switch (loader)
+        {
+            case LoaderKind.Fabric:
+                _fabricExpanded = expanded;
+                break;
+            case LoaderKind.Forge:
+                _forgeExpanded = expanded;
+                break;
+            default:
+                _neoForgeExpanded = expanded;
+                break;
+        }
 
-        if (!expanded && _selectedLoader == loader)
+        if (expanded)
+        {
+            if (_selectedLoader is { } selected && selected != loader)
+                ClearLoaderSelection();
+
+            if (!IsLoaderLoaded(loader))
+                _ = LoadLoaderVersionsAsync(loader);
+        }
+        else if (_selectedLoader == loader)
+        {
             ClearLoaderSelection();
-
-        if (expanded && !(loader == LoaderKind.Fabric ? _fabricLoaded : _quiltLoaded))
-            _ = LoadLoaderVersionsAsync(loader);
+        }
     }
 
     private void ResetLoaderSection()
@@ -459,15 +574,20 @@ public partial class DownloadView : UserControl
         _selectedLoader = null;
         _selectedLoaderVersion = null;
         _fabricLoaded = false;
-        _quiltLoaded = false;
+        _forgeLoaded = false;
+        _neoForgeLoaded = false;
 
         FabricLoaderVersionList.Children.Clear();
-        QuiltLoaderVersionList.Children.Clear();
+        ForgeLoaderVersionList.Children.Clear();
+        NeoForgeLoaderVersionList.Children.Clear();
+
         FabricLoaderStatusText.Text = "可以添加";
-        QuiltLoaderStatusText.Text = "可以添加";
+        ForgeLoaderStatusText.Text = "可以添加";
+        NeoForgeLoaderStatusText.Text = "可以添加";
 
         SetLoaderPanel(LoaderKind.Fabric, expanded: false);
-        SetLoaderPanel(LoaderKind.Quilt, expanded: false);
+        SetLoaderPanel(LoaderKind.Forge, expanded: false);
+        SetLoaderPanel(LoaderKind.NeoForge, expanded: false);
         UpdateInstallButtonLabel();
     }
 
@@ -484,8 +604,9 @@ public partial class DownloadView : UserControl
         SetLoaderStatus(loader, "正在加载…");
         try
         {
-            var versions = await _context.LoaderMeta
-                .GetLoaderVersionsAsync(loader, game.Id, cts.Token)
+            var mirror = MirrorResolver.Parse(_context.Settings.Get().Mirror);
+            var versions = await _context.Installer
+                .GetLoaderVersionsAsync(loader, game.Id, mirror, cts.Token)
                 .ConfigureAwait(true);
 
             if (cts.IsCancellationRequested ||
@@ -496,11 +617,7 @@ public partial class DownloadView : UserControl
             }
 
             PopulateLoaderVersions(loader, versions);
-            if (loader == LoaderKind.Fabric)
-                _fabricLoaded = true;
-            else
-                _quiltLoaded = true;
-
+            SetLoaderLoaded(loader);
             SetLoaderStatus(loader, versions.Count > 0 ? "可以添加" : "无可用版本");
         }
         catch (OperationCanceledException)
@@ -511,24 +628,21 @@ public partial class DownloadView : UserControl
             if (ReferenceEquals(_loaderCts, cts))
             {
                 SetLoaderStatus(loader, "加载失败");
-                ShowActionStatus(
-                    $"获取 {LoaderMetaClient.LoaderDisplayName(loader)} 版本失败：{ex.Message}",
-                    isError: true);
+                InstallResultText.Text = $"获取 {loader.DisplayName()} 版本失败：{ex.Message}";
+                InstallResultText.Foreground = ErrorBrush;
+                InstallResultText.IsVisible = true;
             }
         }
     }
 
     private void PopulateLoaderVersions(
         LoaderKind loader,
-        IReadOnlyList<LoaderVersion> versions)
+        IReadOnlyList<LoaderVersionInfo> versions)
     {
-        var list = loader == LoaderKind.Fabric
-            ? FabricLoaderVersionList
-            : QuiltLoaderVersionList;
+        var list = LoaderVersionList(loader);
         list.Children.Clear();
 
-        var latest = versions.FirstOrDefault(version => version.Stable)
-                     ?? versions.FirstOrDefault();
+        var latest = versions.FirstOrDefault();
 
         foreach (var version in versions)
         {
@@ -536,9 +650,9 @@ public partial class DownloadView : UserControl
             var row = new Button
             {
                 Tag = selection,
-                Classes = { "loader-version-row" },
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             };
+            row.Classes.Add("loader-version-row");
 
             if (_selectedLoader == loader &&
                 string.Equals(_selectedLoaderVersion, version.Version, StringComparison.OrdinalIgnoreCase))
@@ -551,35 +665,36 @@ public partial class DownloadView : UserControl
                 ColumnDefinitions = new ColumnDefinitions("*,Auto"),
             };
 
-            grid.Children.Add(new StackPanel
+            var text = new StackPanel
             {
                 Spacing = 0,
                 VerticalAlignment = VerticalAlignment.Center,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = version.Version,
-                        FontSize = 12,
-                        Foreground = new SolidColorBrush(Color.Parse("#1F2937")),
-                    },
-                    new TextBlock
-                    {
-                        Text = version.Stable ? "稳定版" : "测试版",
-                        FontSize = 9,
-                        Foreground = new SolidColorBrush(Color.Parse("#8A919C")),
-                    },
-                },
+            };
+            text.Children.Add(new TextBlock
+            {
+                Text = version.Version,
+                FontSize = 12,
+                Foreground = NormalBrush,
             });
+            text.Children.Add(new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(version.Label)
+                    ? version.Stable ? "稳定版" : "测试版"
+                    : version.Label,
+                FontSize = 9,
+                Foreground = HintBrush,
+            });
+            grid.Children.Add(text);
 
             if (latest is not null &&
-                string.Equals(latest.Version, version.Version, StringComparison.Ordinal))
+                string.Equals(latest.Version, version.Version, StringComparison.Ordinal) &&
+                !string.Equals(version.Label, "最新", StringComparison.Ordinal))
             {
                 var tag = new TextBlock
                 {
                     Text = "最新",
                     FontSize = 10,
-                    Foreground = new SolidColorBrush(Color.Parse("#8A919C")),
+                    Foreground = HintBrush,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
                 Grid.SetColumn(tag, 1);
@@ -597,30 +712,46 @@ public partial class DownloadView : UserControl
         if (sender is not Button { Tag: LoaderVersionSelection selection })
             return;
 
-        if (_selectedLoader == selection.Loader &&
-            string.Equals(_selectedLoaderVersion, selection.Version, StringComparison.OrdinalIgnoreCase))
-        {
-            ClearLoaderSelection();
-            return;
-        }
-
         _selectedLoader = selection.Loader;
         _selectedLoaderVersion = selection.Version;
+        SetLoaderStatus(selection.Loader, $"已选择 {selection.Version}");
         UpdateLoaderVersionSelection();
+        UpdateInstanceNameFromDefault();
+        UpdateInstanceHeader();
         UpdateInstallButtonLabel();
     }
 
-    private void ClearLoaderSelection()
+    private void ClearLoaderSelection(bool refreshName = true, bool refreshHeader = true)
     {
+        if (_selectedLoader is { } previous)
+            ResetLoaderStatus(previous);
+
         _selectedLoader = null;
         _selectedLoaderVersion = null;
         UpdateLoaderVersionSelection();
+        if (refreshName)
+            UpdateInstanceNameFromDefault();
+        if (refreshHeader)
+            UpdateInstanceHeader();
         UpdateInstallButtonLabel();
+    }
+
+    private void ResetLoaderStatus(LoaderKind loader)
+    {
+        var hasVersions = LoaderVersionList(loader).Children.Count > 0;
+        SetLoaderStatus(
+            loader,
+            IsLoaderLoaded(loader) && !hasVersions ? "无可用版本" : "可以添加");
     }
 
     private void UpdateLoaderVersionSelection()
     {
-        foreach (var list in new[] { FabricLoaderVersionList, QuiltLoaderVersionList })
+        foreach (var list in new[]
+                 {
+                     FabricLoaderVersionList,
+                     ForgeLoaderVersionList,
+                     NeoForgeLoaderVersionList,
+                 })
         {
             foreach (var row in list.Children.OfType<Button>())
             {
@@ -651,18 +782,64 @@ public partial class DownloadView : UserControl
         if (_installing)
             return;
 
-        InstallButton.Content = _selectedLoader is { } loader &&
-                                _selectedLoaderVersion is { } version
-            ? $"安装 {LoaderMetaClient.LoaderDisplayName(loader)} {version}"
-            : "安装到当前文件夹";
+        InstallButtonText.Text = string.IsNullOrWhiteSpace(_instanceName)
+            ? "安装到当前文件夹"
+            : $"安装 {_instanceName}";
     }
 
     private void SetLoaderStatus(LoaderKind loader, string status)
     {
-        if (loader == LoaderKind.Fabric)
-            FabricLoaderStatusText.Text = status;
-        else
-            QuiltLoaderStatusText.Text = status;
+        var target = loader switch
+        {
+            LoaderKind.Fabric => FabricLoaderStatusText,
+            LoaderKind.Forge => ForgeLoaderStatusText,
+            _ => NeoForgeLoaderStatusText,
+        };
+        target.Text = status;
+    }
+
+    private Border LoaderPanel(LoaderKind loader) => loader switch
+    {
+        LoaderKind.Fabric => FabricLoaderPanel,
+        LoaderKind.Forge => ForgeLoaderPanel,
+        _ => NeoForgeLoaderPanel,
+    };
+
+    private StackPanel LoaderVersionList(LoaderKind loader) => loader switch
+    {
+        LoaderKind.Fabric => FabricLoaderVersionList,
+        LoaderKind.Forge => ForgeLoaderVersionList,
+        _ => NeoForgeLoaderVersionList,
+    };
+
+    private RotateTransform? LoaderChevron(LoaderKind loader) => loader switch
+    {
+        LoaderKind.Fabric => _fabricChevronTransform,
+        LoaderKind.Forge => _forgeChevronTransform,
+        _ => _neoForgeChevronTransform,
+    };
+
+    private bool IsLoaderLoaded(LoaderKind loader) => loader switch
+    {
+        LoaderKind.Fabric => _fabricLoaded,
+        LoaderKind.Forge => _forgeLoaded,
+        _ => _neoForgeLoaded,
+    };
+
+    private void SetLoaderLoaded(LoaderKind loader)
+    {
+        switch (loader)
+        {
+            case LoaderKind.Fabric:
+                _fabricLoaded = true;
+                break;
+            case LoaderKind.Forge:
+                _forgeLoaded = true;
+                break;
+            default:
+                _neoForgeLoaded = true;
+                break;
+        }
     }
 
     private void OnContextStateChanged(object? sender, EventArgs e)
@@ -679,9 +856,6 @@ public partial class DownloadView : UserControl
     private void UpdateTargetFolder()
     {
         var folder = _context.SelectedFolder;
-        TargetFolderText.Text = folder is null
-            ? "尚未选择游戏文件夹"
-            : $"{folder.Name} · {folder.Path}";
         InstallButton.IsEnabled = !_installing && folder is not null && _selected is not null;
     }
 
@@ -692,13 +866,28 @@ public partial class DownloadView : UserControl
 
         if (_selected is not { } item)
         {
-            ShowInstallResult("请选择一个版本。", isError: true);
+            StatusText.ShowResult(InstallResultText, "请选择一个版本。", isError: true);
             return;
         }
 
-        if (_context.SelectedFolder is not { } folder)
+        if (_context.SelectedFolder is not { Exists: true } folder)
         {
-            ShowInstallResult("请先在主页选择游戏文件夹。", isError: true);
+            StatusText.ShowResult(InstallResultText, "请先在主页选择游戏文件夹。", isError: true);
+            return;
+        }
+
+        var instanceName = _instanceName.Trim();
+        if (!GameInstallService.IsValidInstanceName(instanceName))
+        {
+            ShowInstanceNameError(instanceName.Length == 0
+                ? "实例名称不能为空。"
+                : "名称不能包含路径分隔符或非法字符。");
+            return;
+        }
+
+        if (InstanceNameExists(folder, instanceName))
+        {
+            ShowInstanceNameError("已存在同名实例，请换一个名称。");
             return;
         }
 
@@ -707,15 +896,16 @@ public partial class DownloadView : UserControl
         var clearLoaderSelection = false;
 
         _installing = true;
-        InstallButton.Content = "正在安装…";
+        InstanceNameBox.IsEnabled = false;
+        InstallButtonText.Text = "正在安装…";
         InstallButton.IsEnabled = false;
         InstallResultText.IsVisible = false;
         InstallProgressPanel.IsVisible = true;
         InstallLoader.IsActive = true;
         InstallLoader.Restart();
         InstallProgressBar.Value = 0;
-        InstallStatusText.Text = loader is { } loaderKind && loaderVersion is { } lv
-            ? $"正在安装 {LoaderMetaClient.LoaderDisplayName(loaderKind)} {lv}"
+        InstallStatusText.Text = loader is { } loaderKind && loaderVersion is { } version
+            ? $"正在安装 {loaderKind.DisplayName()} {version}"
             : $"正在安装 {item.Id}";
         InstallDetailText.Text = "正在准备…";
         CancelInstallButton.IsVisible = true;
@@ -723,66 +913,30 @@ public partial class DownloadView : UserControl
         _installCts = new CancellationTokenSource();
 
         var mirror = MirrorResolver.Parse(_context.Settings.Get().Mirror);
-        var progress = new Progress<RepairProgress>(OnInstallProgress);
+        var progress = new Progress<InstallProgress>(OnInstallProgress);
 
         try
         {
-            string installedVersionId;
-            bool succeeded;
-            int failed;
-            string? failureMessage;
-
-            if (loader is { } selectedLoader && loaderVersion is { } selectedLoaderVersion)
-            {
-                var result = await _context.LoaderInstaller.InstallAsync(
-                    folder.Id,
-                    item.Id,
-                    selectedLoader,
-                    selectedLoaderVersion,
-                    mirror,
-                    progress,
-                    _installCts.Token);
-
-                installedVersionId = result.VersionId;
-                succeeded = result.Succeeded;
-                failed = result.Repair.Failed;
-                failureMessage = result.Repair.Failures.FirstOrDefault()?.Message;
-            }
-            else
-            {
-                var result = await _context.Installer.InstallAsync(
-                    folder.Id,
-                    item.Id,
-                    mirror,
-                    progress,
-                    _installCts.Token);
-
-                installedVersionId = result.VersionId;
-                succeeded = result.Succeeded;
-                failed = result.Repair.Failed;
-                failureMessage = result.Repair.Failures.FirstOrDefault()?.Message;
-            }
+            var request = new GameInstallRequest(
+                folder,
+                instanceName,
+                item.Id,
+                loader ?? LoaderKind.Vanilla,
+                loaderVersion,
+                null,
+                mirror);
+            var result = await _context.Installer
+                .InstallAsync(request, progress, _installCts.Token)
+                .ConfigureAwait(true);
 
             InstallLoader.IsActive = false;
             CancelInstallButton.IsVisible = false;
+            InstallStatusText.Text = $"已安装 {result.InstanceName}";
+            InstallDetailText.Text = "可以在主页启动该实例。";
+            StatusText.ShowResult(InstallResultText, $"安装完成：{result.InstanceName}", isError: false);
+            clearLoaderSelection = loader is not null;
 
-            if (succeeded)
-            {
-                InstallStatusText.Text = $"已安装 {installedVersionId}";
-                InstallDetailText.Text = "可以在主页启动该版本。";
-                ShowInstallResult($"安装完成：{installedVersionId}", isError: false);
-                clearLoaderSelection = loader is not null;
-            }
-            else
-            {
-                InstallStatusText.Text = $"安装完成，但有 {failed} 个文件失败";
-                InstallDetailText.Text = failureMessage ?? "请查看日志。";
-                ShowInstallResult(
-                    $"安装未完全成功：{failed} 个文件失败。",
-                    isError: true);
-            }
-
-            await RefreshAfterInstallAsync(folder, installedVersionId);
+            await RefreshAfterInstallAsync(folder, result.InstanceName);
         }
         catch (OperationCanceledException)
         {
@@ -790,7 +944,7 @@ public partial class DownloadView : UserControl
             CancelInstallButton.IsVisible = false;
             InstallStatusText.Text = "安装已取消";
             InstallDetailText.Text = "已下载的有效文件会保留。";
-            ShowInstallResult("安装已取消。", isError: false);
+            StatusText.ShowResult(InstallResultText, "安装已取消。", isError: false);
         }
         catch (Exception ex)
         {
@@ -798,16 +952,17 @@ public partial class DownloadView : UserControl
             CancelInstallButton.IsVisible = false;
             InstallStatusText.Text = "安装失败";
             InstallDetailText.Text = ex.Message;
-            ShowInstallResult($"安装失败：{ex.Message}", isError: true);
+            StatusText.ShowResult(InstallResultText, $"安装失败：{ex.Message}", isError: true);
         }
         finally
         {
             _installing = false;
+            InstanceNameBox.IsEnabled = true;
             _installCts?.Dispose();
             _installCts = null;
 
             if (clearLoaderSelection)
-                ClearLoaderSelection();
+                ClearLoaderSelection(refreshName: false, refreshHeader: false);
             else
                 UpdateInstallButtonLabel();
 
@@ -821,31 +976,7 @@ public partial class DownloadView : UserControl
         _installCts?.Cancel();
     }
 
-    private void OnWikiClick(object? sender, RoutedEventArgs e)
-    {
-        if (_selected is not { } item)
-            return;
-
-        try
-        {
-            var url = VersionWiki.GetUrl(item.Id);
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-            ShowActionStatus(string.Empty);
-        }
-        catch (Exception ex)
-        {
-            ShowActionStatus($"打开 Wiki 失败：{ex.Message}", isError: true);
-        }
-    }
-
-    private void ShowActionStatus(string message, bool isError = false)
-    {
-        VersionActionStatusText.Text = message;
-        VersionActionStatusText.Foreground = isError ? ErrorBrush : NormalBrush;
-        VersionActionStatusText.IsVisible = !string.IsNullOrWhiteSpace(message);
-    }
-
-    private void OnInstallProgress(RepairProgress progress)
+    private void OnInstallProgress(InstallProgress progress)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
@@ -854,26 +985,25 @@ public partial class DownloadView : UserControl
         }
 
         InstallStatusText.Text = progress.Total > 0
-            ? $"{progress.Phase}  {progress.Completed}/{progress.Total}"
+            ? progress.IsBytes
+                ? $"{progress.Phase}  {ByteFormatter.Format(progress.Completed)} / {ByteFormatter.Format(progress.Total)}"
+                : $"{progress.Phase}  {progress.Completed}/{progress.Total}"
             : progress.Phase;
         InstallProgressBar.Value = progress.Total > 0
             ? progress.Completed * 100.0 / progress.Total
             : 0;
-
-        var detail =
-            $"{FormatBytes(progress.BytesDownloaded)} · {FormatBytes(progress.BytesPerSecond)}/s";
-        if (!string.IsNullOrWhiteSpace(progress.CurrentFile))
-            detail += $" · {progress.CurrentFile}";
-        InstallDetailText.Text = detail;
+        InstallDetailText.Text = string.IsNullOrWhiteSpace(progress.CurrentItem)
+            ? "正在准备…"
+            : progress.CurrentItem;
     }
 
-    private async Task RefreshAfterInstallAsync(GameFolder folder, string versionId)
+    private async Task RefreshAfterInstallAsync(GameFolder folder, string instanceName)
     {
         try
         {
             var scan = await _context.ScanVersionsAsync(folder);
             var version = scan.Versions.FirstOrDefault(item =>
-                string.Equals(item.FolderName, versionId, StringComparison.OrdinalIgnoreCase));
+                string.Equals(item.FolderName, instanceName, StringComparison.OrdinalIgnoreCase));
 
             if (version is not null && _context.SelectedFolder?.Id == folder.Id)
                 _context.ApplySelection(folder, version);
@@ -884,13 +1014,6 @@ public partial class DownloadView : UserControl
         {
             await _context.InitializeAsync();
         }
-    }
-
-    private void ShowInstallResult(string message, bool isError)
-    {
-        InstallResultText.Text = message;
-        InstallResultText.Foreground = isError ? ErrorBrush : NormalBrush;
-        InstallResultText.IsVisible = true;
     }
 
     private void OnRetryClick(object? sender, RoutedEventArgs e)
@@ -911,23 +1034,74 @@ public partial class DownloadView : UserControl
         _ => type,
     };
 
-    private static string ReleaseText(VersionManifestEntry entry) =>
-        entry.ReleaseTime?.ToLocalTime().ToString("yyyy-MM-dd") ?? "未知日期";
+    private static string ReleaseText(MinecraftVersionInfo version) =>
+        version.ReleaseTime == default
+            ? "未知日期"
+            : version.ReleaseTime.ToLocalTime().ToString("yyyy-MM-dd");
 
-    private static string FormatBytes(long bytes)
+    private ManifestVersionItem CreateVersionItem(MinecraftVersionInfo version)
     {
-        const double unit = 1024;
-        if (bytes < unit)
-            return $"{bytes} B";
-
-        var value = bytes / unit;
-        if (value < unit)
-            return $"{value:0.0} KB";
-
-        value /= unit;
-        if (value < unit)
-            return $"{value:0.0} MB";
-
-        return $"{value / unit:0.00} GB";
+        var (icon, animatedIcon) = VersionIcon(version);
+        return new ManifestVersionItem(
+            version.Id,
+            version.Type,
+            TypeLabel(version.Type),
+            ReleaseText(version),
+            version,
+            icon,
+            animatedIcon);
     }
+
+    private (Bitmap? Icon, IAnimatedBitmap? AnimatedIcon) VersionIcon(MinecraftVersionInfo version)
+    {
+        if (string.Equals(version.Type, "old_beta", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(version.Type, "old_alpha", StringComparison.OrdinalIgnoreCase))
+        {
+            return (_iconOld, null);
+        }
+
+        if (string.Equals(version.Type, "snapshot", StringComparison.OrdinalIgnoreCase))
+        {
+            var date = version.ReleaseTime.ToLocalTime();
+            if (date.Month == 4 && date.Day == 1)
+                return (_iconAprilFools, null);
+
+            if (_iconSnapshotAnimated is not null)
+                return (null, _iconSnapshotAnimated);
+
+            return (_iconSnapshot, null);
+        }
+
+        return (_iconRelease, null);
+    }
+
+    private static Bitmap? LoadAsset(string name)
+    {
+        try
+        {
+            return new Bitmap(AssetLoader.Open(
+                new Uri($"avares://Beacon.App/Assets/Icons/{name}")));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static IAnimatedBitmap? LoadAnimatedAsset(string name)
+    {
+        Stream? stream = null;
+        try
+        {
+            stream = AssetLoader.Open(
+                new Uri($"avares://Beacon.App/Assets/Icons/{name}"));
+            return IAnimatedBitmap.Load(stream, disposeStream: true);
+        }
+        catch
+        {
+            stream?.Dispose();
+            return null;
+        }
+    }
+
 }

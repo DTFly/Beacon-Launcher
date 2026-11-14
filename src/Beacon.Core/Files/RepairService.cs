@@ -35,19 +35,21 @@ public sealed class RepairService
                 issue.Message));
         }
 
-        var parallelOptions = new ParallelOptions
-        {
-            MaxDegreeOfParallelism = _downloader.MaxConcurrency,
-            CancellationToken = cancellationToken,
-        };
-
-        async Task<int> RunPhaseAsync(string phase, IReadOnlyList<RepairItem> items)
+        async Task<int> RunPhaseAsync(
+            string phase,
+            IReadOnlyList<RepairItem> items,
+            int maxConcurrency)
         {
             if (items.Count == 0)
                 return 0;
 
             reporter.StartPhase(phase, items.Count);
             var phaseFailures = 0;
+            var parallelOptions = new ParallelOptions
+            {
+                MaxDegreeOfParallelism = maxConcurrency,
+                CancellationToken = cancellationToken,
+            };
 
             await Parallel.ForEachAsync(items, parallelOptions, async (item, token) =>
             {
@@ -96,10 +98,15 @@ public sealed class RepairService
         var indexFailed = false;
         if (plan.AssetIndexItem is not null)
         {
-            indexFailed = await RunPhaseAsync("资源索引", [plan.AssetIndexItem]).ConfigureAwait(false) > 0;
+            indexFailed = await RunPhaseAsync(
+                    "资源索引",
+                    [plan.AssetIndexItem],
+                    _downloader.MaxConcurrency)
+                .ConfigureAwait(false) > 0;
         }
 
-        await RunPhaseAsync("基础文件", plan.Items).ConfigureAwait(false);
+        await RunPhaseAsync("基础文件", plan.Items, _downloader.MaxConcurrency)
+            .ConfigureAwait(false);
 
         var indexBlocked = plan.Issues.Any(issue => issue.Kind == RepairItemKind.AssetIndex);
         if (plan.AssetIndex is not null && !indexFailed && !indexBlocked)
@@ -129,7 +136,11 @@ public sealed class RepairService
 
                 warnings.AddRange(assetPlan.Warnings);
 
-                await RunPhaseAsync("资源对象", assetPlan.Items).ConfigureAwait(false);
+                await RunPhaseAsync(
+                        "资源对象",
+                        assetPlan.Items,
+                        _downloader.AssetConcurrency)
+                    .ConfigureAwait(false);
             }
         }
 

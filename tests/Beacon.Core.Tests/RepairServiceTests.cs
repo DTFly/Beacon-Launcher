@@ -36,7 +36,8 @@ public sealed class RepairServiceTests
             {
                 MaxAttempts = 2,
                 BaseRetryDelay = TimeSpan.Zero,
-                AttemptTimeout = TimeSpan.FromSeconds(20),
+                ResponseHeadersTimeout = TimeSpan.FromSeconds(20),
+            IdleTimeout = TimeSpan.FromSeconds(20),
             });
         var service = new RepairService(planner, downloader);
 
@@ -104,7 +105,8 @@ public sealed class RepairServiceTests
         {
             MaxAttempts = 2,
             BaseRetryDelay = TimeSpan.Zero,
-            AttemptTimeout = TimeSpan.FromSeconds(20),
+            ResponseHeadersTimeout = TimeSpan.FromSeconds(20),
+            IdleTimeout = TimeSpan.FromSeconds(20),
         };
 
     private static string Hash(string text) =>

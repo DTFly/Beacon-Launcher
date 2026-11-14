@@ -47,6 +47,7 @@ public sealed class AccountService
             if (accounts.SchemaVersion != 1)
                 throw new AccountException($"不支持的账号文件版本：{accounts.SchemaVersion}");
 
+            TryDelete(_paths.AccountsFile + ".bak");
             return accounts;
         }
         catch (JsonException ex)
@@ -243,16 +244,26 @@ public sealed class AccountService
         try
         {
             File.WriteAllText(tempFile, json, Utf8NoBom);
-
-            if (File.Exists(_paths.AccountsFile))
-                File.Copy(_paths.AccountsFile, _paths.AccountsFile + ".bak", overwrite: true);
-
             File.Move(tempFile, _paths.AccountsFile, overwrite: true);
+            TryDelete(_paths.AccountsFile + ".bak");
         }
         finally
         {
             if (File.Exists(tempFile))
                 File.Delete(tempFile);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 清理失败不应影响账号读写。
         }
     }
 }

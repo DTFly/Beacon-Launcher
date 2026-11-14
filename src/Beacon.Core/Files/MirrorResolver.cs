@@ -19,11 +19,17 @@ public static class MirrorResolver
         "piston-data.mojang.com",
         "launchermeta.mojang.com",
         "launcher.mojang.com",
+        "meta.fabricmc.net",
         "maven.fabricmc.net",
         "maven.neoforged.net",
         "maven.minecraftforge.net",
         "maven.quiltmc.org",
         "files.minecraftforge.net",
+        "edge.forgecdn.net",
+        "mediafilez.forgecdn.net",
+        "media.forgecdn.net",
+        "cdn.modrinth.com",
+        "mod.mcimirror.top",
         BmclapiHost,
     };
 
@@ -73,6 +79,60 @@ public static class MirrorResolver
         return uri;
     }
 
+    public static Uri ValidateRedirect(Uri original, Uri redirected)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        ArgumentNullException.ThrowIfNull(redirected);
+
+        if (!string.Equals(redirected.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            throw new DownloadFailedException($"只允许 HTTPS 重定向地址：{redirected}");
+
+        if (!string.IsNullOrEmpty(redirected.UserInfo))
+            throw new DownloadFailedException($"重定向地址不能包含用户信息：{redirected}");
+
+        if (AllowedHosts.Contains(redirected.Host))
+            return redirected;
+
+        // BMCLAPI 会把 maven 请求转交给它自己的镜像节点。只对明确来自
+        // BMCLAPI 的请求放行这类镜像重定向，其他来源仍然必须命中白名单。
+        if (string.Equals(original.Host, BmclapiHost, StringComparison.OrdinalIgnoreCase) &&
+            IsBmclapiRedirectTarget(redirected))
+        {
+            return redirected;
+        }
+
+        // CurseForge 的文件 CDN 会在 edge/mediafilez 等子域之间跳转。
+        if (original.Host.EndsWith(".forgecdn.net", StringComparison.OrdinalIgnoreCase) &&
+            redirected.Host.EndsWith(".forgecdn.net", StringComparison.OrdinalIgnoreCase))
+        {
+            return redirected;
+        }
+
+        // MCIM 文件地址会回源到 CurseForge / Modrinth 的 CDN。
+        if (string.Equals(original.Host, "mod.mcimirror.top", StringComparison.OrdinalIgnoreCase) &&
+            (redirected.Host.EndsWith(".forgecdn.net", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(redirected.Host, "cdn.modrinth.com", StringComparison.OrdinalIgnoreCase)))
+        {
+            return redirected;
+        }
+
+        throw new DownloadFailedException($"重定向主机不在白名单中：{redirected.Host}");
+    }
+
+    private static bool IsBmclapiRedirectTarget(Uri redirected)
+    {
+        var host = redirected.Host;
+        if (string.Equals(host, BmclapiHost, StringComparison.OrdinalIgnoreCase) ||
+            host.Contains("bmclapi", StringComparison.OrdinalIgnoreCase) ||
+            host.Contains("bmcl-api", StringComparison.OrdinalIgnoreCase) ||
+            host.EndsWith(".bangbang93.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return redirected.AbsolutePath.StartsWith("/bmclapi/", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static Uri? ToMirror(Uri original)
     {
         string? path = original.Host.ToLowerInvariant() switch
@@ -83,6 +143,7 @@ public static class MirrorResolver
             "maven.neoforged.net" => "/maven" + StripRepositoryPrefix(original.AbsolutePath),
             "resources.download.minecraft.net" => "/assets" + original.AbsolutePath,
             "piston-meta.mojang.com" => original.AbsolutePath,
+            "piston-data.mojang.com" => original.AbsolutePath,
             "launchermeta.mojang.com" => original.AbsolutePath,
             "launcher.mojang.com" => original.AbsolutePath,
             _ => null,

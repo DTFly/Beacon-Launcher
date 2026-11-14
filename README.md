@@ -8,10 +8,10 @@ Windows 免安装的 Minecraft Java 版启动器（WIP）。.NET 10 / C# / Avalo
 - 离线登录 / 微软正版登录
 - 启动游戏，写入日志并检测崩溃
 - 修复缺失或损坏的客户端、库、资源文件，支持官方 / BMCLAPI / 自动镜像
-- 下载原版和 Fabric / Quilt
+- 多线程下载；大文件自动分段并行，资源对象使用更高并发
 - 全局设置、实例隔离、无边框界面
 
-Forge / NeoForge、Java 下载和 Mod 管理尚未接入。
+支持原版 / Fabric / Forge / NeoForge 安装，以及 CurseForge / Modrinth 的 Mod、整合包、资源包、光影、数据包和地图浏览与安装；Java 下载尚未接入。
 
 ## 构建
 

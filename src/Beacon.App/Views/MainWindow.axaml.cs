@@ -12,6 +12,7 @@ using Beacon.App.Views.Home;
 using Beacon.App.Views.Instance;
 using Beacon.App.Views.Settings;
 using Beacon.Core.Auth;
+using Beacon.Core.Configuration;
 using Beacon.Core.Java;
 using Beacon.Core.Launching;
 using Beacon.Core.Versions;
@@ -25,12 +26,12 @@ public partial class MainWindow : Window
 
     private static readonly double[] SidebarWidths = [300, 110, 280, 260];
 
-    private readonly WindowSizeStore _windowSizeStore = new();
+    private readonly LauncherWindowSizeStore _windowSizeStore;
     private readonly LauncherContext _context;
     private readonly HomeSidebarView _homeSidebar;
     private readonly HomeView _homeView;
-    private readonly DownloadSidebarView _downloadSidebar;
     private readonly DownloadView _downloadView;
+    private readonly DownloadSidebarView _downloadSidebar;
     private readonly SettingsView _settingsView;
     private readonly SettingsSidebarView _settingsSidebar;
     private readonly Button[] _navButtons;
@@ -46,17 +47,18 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        _context = new LauncherContext();
+        _windowSizeStore = new LauncherWindowSizeStore(_context.Paths, _context.ConfigService);
+
         if (_windowSizeStore.Load() is { } savedSize)
         {
             Width = savedSize.Width;
             Height = savedSize.Height;
         }
-
-        _context = new LauncherContext();
         _homeSidebar = new HomeSidebarView();
         _homeView = new HomeView();
-        _downloadSidebar = new DownloadSidebarView();
         _downloadView = new DownloadView(_context);
+        _downloadSidebar = new DownloadSidebarView();
         _settingsView = new SettingsView(_context);
         _settingsSidebar = new SettingsSidebarView();
 
@@ -387,25 +389,9 @@ public partial class MainWindow : Window
 
         var folder = _context.SelectedFolder?.Name ?? "未知文件夹";
         var java = version.JavaMajor is { } major ? $"Java {major}" : "Java 未知";
-        _homeView.SetInstance(version.FolderName, $"{folder} · {LoaderName(version)} · {java}");
+        _homeView.SetInstance(version.FolderName, $"{folder} · {version.Format()} · {java}");
     }
 
-    private static string LoaderName(VersionSummary version)
-    {
-        var name = version.Loader switch
-        {
-            LoaderKind.Vanilla => "原版",
-            LoaderKind.Fabric => "Fabric",
-            LoaderKind.Quilt => "Quilt",
-            LoaderKind.Forge => "Forge",
-            LoaderKind.NeoForge => "NeoForge",
-            _ => version.Loader.ToString(),
-        };
-
-        return string.IsNullOrWhiteSpace(version.LoaderVersion)
-            ? name
-            : $"{name} {version.LoaderVersion}";
-    }
 
     private void OnNavClick(object? sender, RoutedEventArgs e)
     {

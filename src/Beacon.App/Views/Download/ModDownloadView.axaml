@@ -1,0 +1,351 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:animations="using:Beacon.App.Animations"
+             x:Class="Beacon.App.Views.Download.ModDownloadView">
+  <UserControl.Styles>
+    <Style Selector="ComboBox.mod-filter">
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#DCE2E9"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="MinHeight" Value="30"/>
+    </Style>
+
+    <Style Selector="Button.mod-row">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style Selector="Button.mod-row /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.mod-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F2F5F8"/>
+    </Style>
+    <Style Selector="Button.mod-row.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+    </Style>
+
+    <Style Selector="Button.file-row">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style Selector="Button.file-row /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.file-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F2F5F8"/>
+    </Style>
+    <Style Selector="Button.file-row.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+    </Style>
+
+    <Style Selector="Button.file-group-header">
+      <Setter Property="Background" Value="#F7F9FB"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="6,5"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Margin" Value="0,3,0,0"/>
+    </Style>
+    <Style Selector="Button.file-group-header /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.file-group-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#EEF2F6"/>
+    </Style>
+
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="*,Auto">
+    <Border x:Name="BrowserPanel"
+            Grid.Column="0"
+            Background="#FFFFFF"
+            BorderBrush="#DCE2E9"
+            BorderThickness="1"
+            Padding="10">
+      <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <Grid Grid.Row="0"
+              ColumnDefinitions="*,8,140">
+          <TextBox x:Name="SearchBox"
+                   Grid.Column="0"
+                   Classes="dialog-input"
+                   Height="30"
+                   PlaceholderText="搜索 Mod…"
+                   AutomationProperties.AutomationId="ModSearchBox"
+                   TextChanged="OnSearchTextChanged"
+                   KeyDown="OnSearchKeyDown"/>
+          <ComboBox x:Name="SourceCombo"
+                    Grid.Column="2"
+                    Classes="mod-filter"
+                    Height="30"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="ModSource"
+                    SelectionChanged="OnSourceChanged"/>
+        </Grid>
+
+        <Grid Grid.Row="1"
+              ColumnDefinitions="*,8,*"
+              RowDefinitions="Auto,6,Auto"
+              Margin="0,10,0,10">
+          <ComboBox x:Name="GameVersionCombo"
+                    Grid.Row="0"
+                    Grid.Column="0"
+                    Classes="mod-filter"
+                    Height="30"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="ModGameVersionFilter"
+                    SelectionChanged="OnFilterChanged"/>
+          <ComboBox x:Name="LoaderFilterCombo"
+                    Grid.Row="0"
+                    Grid.Column="2"
+                    Classes="mod-filter"
+                    Height="30"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="ModLoaderFilter"
+                    SelectionChanged="OnFilterChanged"/>
+          <ComboBox x:Name="CategoryCombo"
+                    Grid.Row="2"
+                    Grid.Column="0"
+                    Classes="mod-filter"
+                    Height="30"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="ModCategoryFilter"
+                    SelectionChanged="OnFilterChanged"/>
+          <ComboBox x:Name="SortCombo"
+                    Grid.Row="2"
+                    Grid.Column="2"
+                    Classes="mod-filter"
+                    Height="30"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="ModSortFilter"
+                    SelectionChanged="OnFilterChanged"/>
+        </Grid>
+
+        <Grid Grid.Row="2">
+          <ScrollViewer VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="ModList"
+                        Spacing="0"
+                        VerticalAlignment="Top"
+                        AutomationProperties.AutomationId="ModList"/>
+          </ScrollViewer>
+          <TextBlock x:Name="ListStatusText"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     MaxWidth="420"
+                     FontSize="11"
+                     Foreground="#8A919C"
+                     TextAlignment="Center"
+                     TextWrapping="Wrap"
+                     IsVisible="False"/>
+          <animations:HexagonLoader x:Name="ModLoading"
+                                    Width="48"
+                                    Height="48"
+                                    IsActive="False"
+                                    IsVisible="False"
+                                    Stroke="{DynamicResource AccentBrush}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"/>
+        </Grid>
+
+        <Grid Grid.Row="3"
+              ColumnDefinitions="Auto,*,Auto"
+              Margin="0,8,0,0">
+          <Button x:Name="PrevPageButton"
+                  Classes="dialog-button"
+                  Content="上一页"
+                  IsEnabled="False"
+                  Click="OnPrevPageClick"/>
+          <TextBlock x:Name="PageText"
+                     Grid.Column="1"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     FontSize="10"
+                     Foreground="#8A919C"/>
+          <Button x:Name="NextPageButton"
+                  Grid.Column="2"
+                  Classes="dialog-button"
+                  Content="下一页"
+                  IsEnabled="False"
+                  Click="OnNextPageClick"/>
+        </Grid>
+      </Grid>
+    </Border>
+
+    <Border x:Name="DetailsCard"
+            Grid.Column="1"
+            Width="360"
+            Margin="28,0,0,0"
+            Background="#FFFFFF"
+            BorderBrush="#DCE2E9"
+            BorderThickness="1"
+            Padding="20">
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+        <TextBlock x:Name="ModTitle"
+                   Grid.Row="0"
+                   FontSize="22"
+                   FontWeight="SemiBold"
+                   Foreground="#1F2937"
+                   TextWrapping="Wrap"
+                   Text="选择一个 Mod"
+                   AutomationProperties.AutomationId="ModTitle"/>
+        <TextBlock x:Name="ModMetaText"
+                   Grid.Row="1"
+                   Margin="0,2,0,0"
+                   FontSize="10"
+                   Foreground="#8A919C"
+                   TextWrapping="Wrap"/>
+        <TextBlock x:Name="ModSummaryText"
+                   Grid.Row="2"
+                   Margin="0,6,0,0"
+                   MaxHeight="90"
+                   FontSize="11"
+                   Foreground="#6B7280"
+                   TextTrimming="CharacterEllipsis"
+                   TextWrapping="Wrap"/>
+
+        <Border Grid.Row="3"
+                Height="1"
+                Background="#E4E8EE"
+                Margin="0,8,0,8"/>
+
+        <Grid Grid.Row="4"
+              RowDefinitions="Auto,*">
+          <StackPanel>
+            <TextBlock Text="文件"
+                       FontSize="11"
+                       FontWeight="Medium"
+                       Foreground="#6B7280"/>
+            <Grid x:Name="FileFilterGrid"
+                  ColumnDefinitions="*,6,*,6,*"
+                  Margin="0,6,0,0">
+              <ComboBox x:Name="FileVersionCombo"
+                        Grid.Column="0"
+                        Classes="mod-filter"
+                        Height="28"
+                        MaxDropDownHeight="260"
+                        ToolTip.Tip="按游戏版本筛选文件"
+                        AutomationProperties.AutomationId="ModFileVersionFilter"
+                        SelectionChanged="OnFileFilterChanged"/>
+              <ComboBox x:Name="FileLoaderCombo"
+                        Grid.Column="2"
+                        Classes="mod-filter"
+                        Height="28"
+                        MaxDropDownHeight="260"
+                        ToolTip.Tip="按加载器筛选文件"
+                        AutomationProperties.AutomationId="ModFileLoaderFilter"
+                        SelectionChanged="OnFileFilterChanged"/>
+              <ComboBox x:Name="FileReleaseCombo"
+                        Grid.Column="4"
+                        Classes="mod-filter"
+                        Height="28"
+                        MaxDropDownHeight="260"
+                        ToolTip.Tip="按版本类型筛选文件"
+                        AutomationProperties.AutomationId="ModFileReleaseFilter"
+                        SelectionChanged="OnFileFilterChanged"/>
+            </Grid>
+            <TextBlock x:Name="FileStatusText"
+                       Margin="0,4,0,0"
+                       FontSize="10"
+                       Foreground="#8A919C"
+                       TextWrapping="Wrap"
+                       IsVisible="False"/>
+          </StackPanel>
+          <ScrollViewer Grid.Row="1"
+                        Margin="0,4,0,0"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="FileList"
+                        Spacing="2"
+                        AutomationProperties.AutomationId="ModFileList"/>
+          </ScrollViewer>
+        </Grid>
+
+        <StackPanel Grid.Row="5"
+                    Spacing="6"
+                    Margin="0,8,0,0">
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Text="安装到"
+                       FontSize="10"
+                       Foreground="#8A919C"
+                       VerticalAlignment="Center"/>
+            <ComboBox x:Name="TargetCombo"
+                      Grid.Column="1"
+                      Classes="mod-filter"
+                      Height="28"
+                      Margin="8,0,0,0"
+                      HorizontalAlignment="Stretch"
+                      AutomationProperties.AutomationId="ModTargetCombo"
+                      SelectionChanged="OnTargetChanged"/>
+          </Grid>
+          <Grid x:Name="WorldRow"
+                ColumnDefinitions="Auto,*"
+                IsVisible="False">
+            <TextBlock Text="世界"
+                       FontSize="10"
+                       Foreground="#8A919C"
+                       VerticalAlignment="Center"/>
+            <ComboBox x:Name="WorldCombo"
+                      Grid.Column="1"
+                      Classes="mod-filter"
+                      Height="28"
+                      Margin="8,0,0,0"
+                      HorizontalAlignment="Stretch"
+                      AutomationProperties.AutomationId="ModWorldCombo"
+                      SelectionChanged="OnWorldChanged"/>
+          </Grid>
+          <TextBlock x:Name="CompatibilityText"
+                     FontSize="10"
+                     Foreground="#B42318"
+                     TextWrapping="Wrap"
+                     IsVisible="False"/>
+          <Button x:Name="InstallButton"
+                  Classes="dialog-button primary"
+                  Height="34"
+                  HorizontalAlignment="Stretch"
+                  IsEnabled="False"
+                  AutomationProperties.AutomationId="ModInstallButton"
+                  Click="OnInstallClick">
+            <TextBlock x:Name="InstallButtonText"
+                       Text="安装到实例"
+                       HorizontalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"/>
+          </Button>
+          <StackPanel x:Name="InstallProgressPanel"
+                      Spacing="4"
+                      IsVisible="False">
+            <TextBlock x:Name="InstallStatusText"
+                       FontSize="11"
+                       Foreground="#1F2937"
+                       TextWrapping="Wrap"/>
+            <ProgressBar x:Name="InstallProgressBar"
+                         Minimum="0"
+                         Maximum="100"
+                         Height="6"
+                         Foreground="{DynamicResource AccentBrush}"/>
+            <Button x:Name="CancelInstallButton"
+                    Classes="dialog-button"
+                    HorizontalAlignment="Left"
+                    Content="取消"
+                    Click="OnCancelInstallClick"/>
+          </StackPanel>
+          <TextBlock x:Name="InstallResultText"
+                     FontSize="10"
+                     Foreground="#1F2937"
+                     TextWrapping="Wrap"
+                     IsVisible="False"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

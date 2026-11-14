@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.Text;
 using System.Text.Json;
 using Beacon.Core.Versions;
@@ -66,7 +67,7 @@ internal sealed class VersionRepository
             .Select((element, index) => new
             {
                 Patch = VersionDefinition.Parse(element),
-                Priority = GetInt(element, "priority") ?? 0,
+                Priority = element.GetNullableInt("priority") ?? 0,
                 Index = index,
             })
             .OrderBy(item => item.Priority)
@@ -187,8 +188,4 @@ internal sealed class VersionRepository
         }
     }
 
-    private static int? GetInt(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.TryGetInt32(out var number)
-            ? number
-            : null;
 }

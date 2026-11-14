@@ -1,3 +1,4 @@
+using Beacon.App.Controls;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -33,7 +34,7 @@ public partial class DownloadSidebarView : UserControl
         if (SelectionIndicator.RenderTransform is TranslateTransform transform)
             transform.Transitions = BeaconAnimations.VerticalSlide();
 
-        Loaded += (_, _) => MoveIndicator(_selectedIndex);
+        Loaded += (_, _) => SidebarSelectionIndicator.Move(_items[_selectedIndex], DownloadItemsRoot, SelectionIndicator.RenderTransform as TranslateTransform);
         Select(0);
     }
 
@@ -60,19 +61,10 @@ public partial class DownloadSidebarView : UserControl
                 _items[i].Classes.Remove("selected");
         }
 
-        MoveIndicator(index);
+        SidebarSelectionIndicator.Move(_items[index], DownloadItemsRoot, SelectionIndicator.RenderTransform as TranslateTransform);
 
         if (changed)
             SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void MoveIndicator(int index)
-    {
-        if (SelectionIndicator.RenderTransform is not TranslateTransform transform)
-            return;
-
-        var position = _items[index].TranslatePoint(new Point(0, 0), DownloadItemsRoot);
-        if (position is { } point)
-            transform.Y = point.Y;
-    }
 }

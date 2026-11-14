@@ -115,6 +115,51 @@ public sealed class RepairPlannerTests
     }
 
     [Fact]
+    public void Legacy_forge_does_not_add_split_libraries_that_do_not_exist()
+    {
+        using var temp = new TempDirectory();
+        WriteVersion(temp, "Legacy Forge", """
+        {
+          "id": "Legacy Forge",
+          "clientVersion": "1.12.2",
+          "mainClass": "net.minecraft.launchwrapper.Launch",
+          "libraries": [
+            {
+              "name": "net.minecraftforge:forge:1.12.2-14.23.5.2860",
+              "downloads": {
+                "artifact": {
+                  "path": "net/minecraftforge/forge/1.12.2-14.23.5.2860/forge-1.12.2-14.23.5.2860.jar",
+                  "url": ""
+                }
+              }
+            }
+          ]
+        }
+        """);
+
+        var planner = CreatePlanner(temp);
+        var plan = planner.CreatePlan("current", "Legacy Forge");
+
+        Assert.DoesNotContain(plan.Items, item =>
+            item.Path.Contains(
+                Path.Combine("net", "minecraftforge", "fmlcore"),
+                StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(plan.Items, item =>
+            item.Path.Contains(
+                Path.Combine("net", "minecraftforge", "mclanguage"),
+                StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(plan.Issues, issue =>
+            issue.Message.Contains("client jar", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(plan.Items, item =>
+            item.Path.EndsWith(
+                Path.Combine("forge", "1.12.2-14.23.5.2860", "forge-1.12.2-14.23.5.2860.jar"),
+                StringComparison.OrdinalIgnoreCase) &&
+            item.Url ==
+            "https://maven.minecraftforge.net/net/minecraftforge/forge/1.12.2-14.23.5.2860/" +
+            "forge-1.12.2-14.23.5.2860.jar");
+    }
+
+    [Fact]
     public void Forge_planner_reuses_a_compatible_client_jar()
     {
         using var temp = new TempDirectory();

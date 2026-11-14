@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.Text.Json;
 
 namespace Beacon.Core.Launching;
@@ -22,13 +23,23 @@ internal static class LibraryResolver
         Action<string>? warn = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
+        return ResolveElements(definition.Libraries, librariesDirectory, ruleContext, warn);
+    }
+
+    public static IReadOnlyList<ResolvedLibrary> ResolveElements(
+        IEnumerable<JsonElement> libraries,
+        string librariesDirectory,
+        RuleContext ruleContext,
+        Action<string>? warn = null)
+    {
+        ArgumentNullException.ThrowIfNull(libraries);
         ArgumentNullException.ThrowIfNull(librariesDirectory);
         ArgumentNullException.ThrowIfNull(ruleContext);
 
         var result = new List<ResolvedLibrary>();
         var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var library in definition.Libraries)
+        foreach (var library in libraries)
         {
             if (library.ValueKind != JsonValueKind.Object)
                 continue;
@@ -39,41 +50,157 @@ internal static class LibraryResolver
                 continue;
             }
 
-            var name = GetString(library, "name");
-            var isNative = NativeClassifier.IsNativeName(name);
-            if (isNative && !NativeClassifier.MatchesCurrentArchitecture(name))
+            var name = library.GetString("name");
+            var explicitNative = NativeClassifier.IsNativeName(name);
+            if (explicitNative && !NativeClassifier.MatchesCurrentArchitecture(name))
                 continue;
 
-            var relativePath = ResolveArtifactPath(library);
-            if (string.IsNullOrWhiteSpace(relativePath))
+            var hasNativesMap =
+                library.TryGetProperty("natives", out var natives) &&
+                natives.ValueKind == JsonValueKind.Object;
+            var hasArtifact =
+                library.TryGetProperty("downloads", out var downloads) &&
+                downloads.ValueKind == JsonValueKind.Object &&
+                downloads.TryGetProperty("artifact", out var artifact) &&
+                artifact.ValueKind == JsonValueKind.Object;
+
+            // 旧版库（例如 jinput/lwjgl 2）只有 downloads.classifiers，
+            // 没有基础 artifact；不能按名字拼出一个不存在的 .jar。
+            if (hasArtifact || !hasNativesMap)
             {
-                if (!string.IsNullOrWhiteSpace(name))
-                    warn?.Invoke($"无法解析库路径：{name}");
-                continue;
+                AddResolved(
+                    library,
+                    name,
+                    ResolveArtifactPath(library),
+                    explicitNative,
+                    librariesDirectory,
+                    seenPaths,
+                    result,
+                    warn);
             }
 
-            var fullPath = GameFileLayout.CombineUnder(librariesDirectory, relativePath);
-            if (fullPath is null)
+            if (hasNativesMap)
             {
-                warn?.Invoke($"库路径无效，已跳过：{relativePath}");
-                continue;
+                var native = ResolveNativeClassifier(
+                    library,
+                    name,
+                    librariesDirectory,
+                    ruleContext,
+                    warn);
+                if (native is not null && seenPaths.Add(native.Path))
+                    result.Add(native);
             }
-
-            if (!seenPaths.Add(fullPath))
-                continue;
-
-            var (url, sha1, size) = GetDownload(library, relativePath);
-            result.Add(new ResolvedLibrary(
-                Name: string.IsNullOrWhiteSpace(name) ? relativePath : name,
-                Path: fullPath,
-                RelativePath: relativePath,
-                Url: url,
-                Sha1: sha1,
-                Size: size,
-                IsNative: isNative));
         }
 
         return result;
+    }
+
+    private static void AddResolved(
+        JsonElement library,
+        string? name,
+        string? relativePath,
+        bool isNative,
+        string librariesDirectory,
+        ISet<string> seenPaths,
+        ICollection<ResolvedLibrary> result,
+        Action<string>? warn)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            if (!string.IsNullOrWhiteSpace(name))
+                warn?.Invoke($"无法解析库路径：{name}");
+            return;
+        }
+
+        var fullPath = GameFileLayout.CombineUnder(librariesDirectory, relativePath);
+        if (fullPath is null)
+        {
+            warn?.Invoke($"库路径无效，已跳过：{relativePath}");
+            return;
+        }
+
+        if (!seenPaths.Add(fullPath))
+            return;
+
+        var (url, sha1, size) = GetDownload(library, relativePath);
+        result.Add(new ResolvedLibrary(
+            Name: string.IsNullOrWhiteSpace(name) ? relativePath : name,
+            Path: fullPath,
+            RelativePath: relativePath,
+            Url: url,
+            Sha1: sha1,
+            Size: size,
+            IsNative: isNative));
+    }
+
+    private static ResolvedLibrary? ResolveNativeClassifier(
+        JsonElement library,
+        string? name,
+        string librariesDirectory,
+        RuleContext ruleContext,
+        Action<string>? warn)
+    {
+        if (!library.TryGetProperty("natives", out var natives) ||
+            natives.ValueKind != JsonValueKind.Object ||
+            !natives.TryGetProperty(ruleContext.OsName, out var classifierValue) ||
+            classifierValue.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var classifier = classifierValue.GetString();
+        if (string.IsNullOrWhiteSpace(classifier))
+            return null;
+
+        classifier = classifier
+            .Replace("${arch}", Environment.Is64BitProcess ? "64" : "32",
+                StringComparison.OrdinalIgnoreCase);
+
+        if (!NativeClassifier.MatchesClassifier(classifier))
+            return null;
+
+        if (!library.TryGetProperty("downloads", out var downloads) ||
+            downloads.ValueKind != JsonValueKind.Object ||
+            !downloads.TryGetProperty("classifiers", out var classifiers) ||
+            classifiers.ValueKind != JsonValueKind.Object ||
+            !classifiers.TryGetProperty(classifier, out var artifact) ||
+            artifact.ValueKind != JsonValueKind.Object)
+        {
+            warn?.Invoke($"本地库缺少 {classifier} 分类器：{name}");
+            return null;
+        }
+
+        var relativePath = artifact.GetString("path");
+        if (string.IsNullOrWhiteSpace(relativePath))
+            relativePath = ResolveArtifactPath(library);
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            warn?.Invoke($"无法解析本地库路径：{name}");
+            return null;
+        }
+
+        var fullPath = GameFileLayout.CombineUnder(librariesDirectory, relativePath);
+        if (fullPath is null)
+        {
+            warn?.Invoke($"本地库路径无效，已跳过：{relativePath}");
+            return null;
+        }
+
+        var url = artifact.GetString("url");
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            var baseUrl = library.GetString("url") ?? DefaultLibrariesUrl;
+            url = CombineUrl(baseUrl, relativePath);
+        }
+
+        return new ResolvedLibrary(
+            Name: string.IsNullOrWhiteSpace(name) ? relativePath : name + ":" + classifier,
+            Path: fullPath,
+            RelativePath: relativePath,
+            Url: url,
+            Sha1: artifact.GetString("sha1"),
+            Size: artifact.GetNullableLong("size"),
+            IsNative: true);
     }
 
     public static string? ResolveArtifactPath(JsonElement library)
@@ -82,12 +209,12 @@ internal static class LibraryResolver
             downloads.ValueKind == JsonValueKind.Object &&
             downloads.TryGetProperty("artifact", out var artifact) &&
             artifact.ValueKind == JsonValueKind.Object &&
-            GetString(artifact, "path") is { Length: > 0 } path)
+            artifact.GetString("path") is { Length: > 0 } path)
         {
             return path;
         }
 
-        var name = GetString(library, "name");
+        var name = library.GetString("name");
         if (string.IsNullOrWhiteSpace(name))
             return null;
 
@@ -124,19 +251,27 @@ internal static class LibraryResolver
             downloads.TryGetProperty("artifact", out var artifact) &&
             artifact.ValueKind == JsonValueKind.Object)
         {
-            url = GetString(artifact, "url");
-            sha1 = GetString(artifact, "sha1");
-            size = GetLong(artifact, "size");
+            url = artifact.GetString("url");
+            sha1 = artifact.GetString("sha1");
+            size = artifact.GetNullableLong("size");
         }
 
-        sha1 ??= GetString(library, "sha1");
-        size ??= GetLong(library, "size");
+        sha1 ??= library.GetString("sha1");
+        size ??= library.GetNullableLong("size");
 
         if (string.IsNullOrWhiteSpace(url))
         {
-            var baseUrl = GetString(library, "url");
+            var baseUrl = library.GetString("url");
             if (string.IsNullOrWhiteSpace(baseUrl))
-                baseUrl = DefaultLibrariesUrl;
+            {
+                var group = library.GetString("name")?.Split(':')[0];
+                baseUrl = group switch
+                {
+                    "net.minecraftforge" => "https://maven.minecraftforge.net/",
+                    "net.neoforged" => "https://maven.neoforged.net/releases/",
+                    _ => DefaultLibrariesUrl,
+                };
+            }
 
             url = CombineUrl(baseUrl, relativePath);
         }
@@ -153,13 +288,4 @@ internal static class LibraryResolver
         return trimmed + relativePath.Replace('\\', '/');
     }
 
-    private static string? GetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
-
-    private static long? GetLong(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.TryGetInt64(out var number)
-            ? number
-            : null;
 }

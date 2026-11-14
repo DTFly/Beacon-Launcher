@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.Text;
 using System.Text.Json;
 using Beacon.Core.Versions;
@@ -92,12 +93,12 @@ public static class LaunchPlanFormatter
         builder.AppendLine();
         builder.AppendLine($"JVM 参数（{plan.JvmArguments.Count}）:");
         foreach (var argument in plan.JvmArguments)
-            builder.AppendLine($"  {Redact(argument, plan.Session.AccessToken)}");
+            builder.AppendLine($"  {LogRedaction.Redact(argument, plan.Session.AccessToken)}");
 
         builder.AppendLine();
         builder.AppendLine($"游戏参数（{plan.GameArguments.Count}）:");
         foreach (var argument in plan.GameArguments)
-            builder.AppendLine($"  {Redact(argument, plan.Session.AccessToken)}");
+            builder.AppendLine($"  {LogRedaction.Redact(argument, plan.Session.AccessToken)}");
 
         builder.AppendLine();
         builder.AppendLine("未解析占位符: 无");
@@ -168,25 +169,12 @@ public static class LaunchPlanFormatter
     private static IReadOnlyList<string> RedactAll(
         IReadOnlyList<string> values,
         string accessToken) =>
-        values.Select(value => Redact(value, accessToken)).ToList();
+        values.Select(value => LogRedaction.Redact(value, accessToken)).ToList();
 
-    private static string Redact(string value, string accessToken) =>
-        string.IsNullOrEmpty(accessToken)
-            ? value
-            : value.Replace(accessToken, "***", StringComparison.Ordinal);
 
     private static string DescribeLoader(LoaderKind loader, string? version)
     {
-        var name = loader switch
-        {
-            LoaderKind.Vanilla => "原版",
-            LoaderKind.Fabric => "Fabric",
-            LoaderKind.Quilt => "Quilt",
-            LoaderKind.Forge => "Forge",
-            LoaderKind.NeoForge => "NeoForge",
-            _ => loader.ToString(),
-        };
-
+        var name = loader.DisplayName();
         return string.IsNullOrWhiteSpace(version) ? name : $"{name} {version}";
     }
 }

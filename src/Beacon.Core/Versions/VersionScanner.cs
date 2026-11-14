@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.Text;
 using System.Text.Json;
 using Beacon.Core.GameFolders;
@@ -102,8 +103,8 @@ public sealed class VersionScanner
         if (root.ValueKind != JsonValueKind.Object)
             throw new FormatException("版本 JSON 根节点不是对象。");
 
-        var id = GetString(root, "id") ?? folderName;
-        var mainClass = GetString(root, "mainClass");
+        var id = root.GetString("id") ?? folderName;
+        var mainClass = root.GetString("mainClass");
 
         var libraries = new List<JsonElement>();
         var libraryNames = new List<string>();
@@ -112,7 +113,7 @@ public sealed class VersionScanner
             foreach (var library in libraryArray.EnumerateArray())
             {
                 libraries.Add(library);
-                var name = GetString(library, "name");
+                var name = library.GetString("name");
                 if (!string.IsNullOrWhiteSpace(name))
                     libraryNames.Add(name);
             }
@@ -134,22 +135,27 @@ public sealed class VersionScanner
                 patchIds.Add(patch.Id);
         }
 
-        var baseVersion = GetString(root, "clientVersion")
-            ?? GetString(root, "inheritsFrom")
+        var baseVersion = root.GetString("clientVersion")
+            ?? root.GetString("inheritsFrom")
             ?? patches.FirstOrDefault(p => string.Equals(p.Id, "game", StringComparison.OrdinalIgnoreCase))?.Version
             ?? patches.Select(p => p.InheritsFrom).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
             ?? GetJarBaseVersion(root, id)
             ?? id;
 
         var loader = DetectLoader(libraryNames, mainClass, patchIds);
-        var loaderVersion = DetectLoaderVersion(loader, libraryNames, patches);
+        var loaderVersion = DetectLoaderVersion(
+            loader,
+            libraryNames,
+            patches,
+            FindArgumentValue(root, "--fml.neoForgeVersion"),
+            FindArgumentValue(root, "--fml.forgeVersion"));
 
         var javaMajor = ReadJavaMajor(root);
         var assetIndexId = ReadAssetIndexId(root);
         var assetIndexExists = assetIndexId is not null &&
             File.Exists(Path.Combine(folder.Path, "assets", "indexes", assetIndexId + ".json"));
 
-        var jarName = GetString(root, "jar") ?? id;
+        var jarName = root.GetString("jar") ?? id;
         var jarFileName = jarName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
             ? jarName
             : jarName + ".jar";
@@ -157,32 +163,13 @@ public sealed class VersionScanner
             FileExistsUnder(versionDirectory, folderName + ".jar");
 
         var librariesRoot = Path.Combine(folder.Path, "libraries");
-        var applicableLibraries = 0;
-        var missingLibraries = 0;
         var ruleContext = new RuleContext(hasCustomResolution: false);
-        foreach (var library in libraries)
-        {
-            if (library.TryGetProperty("rules", out var rules) &&
-                !RuleEvaluator.IsAllowed(rules, ruleContext))
-            {
-                continue;
-            }
-
-            var name = GetString(library, "name");
-            if (NativeClassifier.IsNativeName(name) &&
-                !NativeClassifier.MatchesCurrentArchitecture(name))
-            {
-                continue;
-            }
-
-            var relativePath = ResolveArtifactPath(library);
-            if (relativePath is null)
-                continue;
-
-            applicableLibraries++;
-            if (!LibraryFileExists(librariesRoot, relativePath))
-                missingLibraries++;
-        }
+        var resolvedLibraries = LibraryResolver.ResolveElements(
+            libraries,
+            librariesRoot,
+            ruleContext);
+        var applicableLibraries = resolvedLibraries.Count;
+        var missingLibraries = resolvedLibraries.Count(library => !File.Exists(library.Path));
 
         var isolationKey = $"{folder.Id}/{folderName}";
         var configuredIsolationMode = isolationModes.TryGetValue(isolationKey, out var configuredMode)
@@ -255,9 +242,9 @@ public sealed class VersionScanner
         foreach (var patch in patches.EnumerateArray())
         {
             result.Add(new PatchInfo(
-                GetString(patch, "id"),
-                GetString(patch, "version"),
-                GetString(patch, "inheritsFrom")));
+                patch.GetString("id"),
+                patch.GetString("version"),
+                patch.GetString("inheritsFrom")));
         }
 
         return result;
@@ -265,7 +252,7 @@ public sealed class VersionScanner
 
     private static string? GetJarBaseVersion(JsonElement root, string id)
     {
-        var jar = GetString(root, "jar");
+        var jar = root.GetString("jar");
         return jar is not null && !string.Equals(jar, id, StringComparison.OrdinalIgnoreCase)
             ? jar
             : null;
@@ -305,19 +292,93 @@ public sealed class VersionScanner
     private static string? DetectLoaderVersion(
         LoaderKind loader,
         IReadOnlyList<string> libraryNames,
-        IReadOnlyList<PatchInfo> patches)
+        IReadOnlyList<PatchInfo> patches,
+        string? neoForgeArgumentVersion,
+        string? forgeArgumentVersion)
     {
         return loader switch
         {
             LoaderKind.Fabric => PatchVersion(patches, "fabric") ?? FindLibraryVersion(libraryNames, "net.fabricmc:fabric-loader"),
             LoaderKind.Quilt => PatchVersion(patches, "quilt") ?? FindLibraryVersion(libraryNames, "org.quiltmc:quilt-loader"),
-            LoaderKind.NeoForge => PatchVersion(patches, "neoforge") ?? FindLibraryVersion(libraryNames, "net.neoforged:neoforge"),
+            LoaderKind.NeoForge => PatchVersion(patches, "neoforge") ??
+                FindLibraryVersion(libraryNames, "net.neoforged:neoforge") ??
+                neoForgeArgumentVersion ??
+                forgeArgumentVersion ??
+                TrimMinecraftVersion(FindLibraryVersion(libraryNames, "net.neoforged:forge")),
             LoaderKind.Forge => PatchVersion(patches, "forge") ??
                 TrimMinecraftVersion(
                     FindLibraryVersion(libraryNames, "net.minecraftforge:forge") ??
-                    FindLibraryVersion(libraryNames, "net.minecraftforge:fmlloader")),
+                    FindLibraryVersion(libraryNames, "net.minecraftforge:fmlloader")) ??
+                forgeArgumentVersion,
             _ => null,
         };
+    }
+
+    private static string? FindArgumentValue(JsonElement root, string name)
+    {
+        if (root.TryGetProperty("arguments", out var arguments) &&
+            arguments.ValueKind == JsonValueKind.Object &&
+            arguments.TryGetProperty("game", out var game) &&
+            game.ValueKind == JsonValueKind.Array)
+        {
+            string? pending = null;
+            foreach (var entry in game.EnumerateArray())
+            {
+                foreach (var value in EnumerateArgumentStrings(entry))
+                {
+                    if (pending is not null)
+                        return value;
+
+                    if (string.Equals(value, name, StringComparison.OrdinalIgnoreCase))
+                        pending = name;
+                }
+            }
+        }
+
+        var legacy = root.GetString("minecraftArguments");
+        if (string.IsNullOrWhiteSpace(legacy))
+            return null;
+
+        var parts = legacy.Split(
+            [' ', '\t', '\r', '\n'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        for (var index = 0; index < parts.Length - 1; index++)
+        {
+            if (string.Equals(parts[index], name, StringComparison.OrdinalIgnoreCase))
+                return parts[index + 1];
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<string> EnumerateArgumentStrings(JsonElement entry)
+    {
+        if (entry.ValueKind == JsonValueKind.String)
+        {
+            if (entry.GetString() is { } text)
+                yield return text;
+            yield break;
+        }
+
+        if (entry.ValueKind != JsonValueKind.Object ||
+            !entry.TryGetProperty("value", out var value))
+        {
+            yield break;
+        }
+
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            if (value.GetString() is { } text)
+                yield return text;
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in value.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.String && item.GetString() is { } text)
+                    yield return text;
+            }
+        }
     }
 
     private static string? PatchVersion(IReadOnlyList<PatchInfo> patches, string id) =>
@@ -332,7 +393,7 @@ public sealed class VersionScanner
 
             var parts = name.Split(':');
             if (parts.Length >= 3)
-                return StripExtension(parts[2]);
+                return PathUtility.StripMavenExtension(parts[2]);
         }
 
         return null;
@@ -345,15 +406,6 @@ public sealed class VersionScanner
 
         var dash = forgeVersion.IndexOf('-');
         return dash >= 0 ? forgeVersion[(dash + 1)..] : forgeVersion;
-    }
-
-    private static string? StripExtension(string? version)
-    {
-        if (string.IsNullOrWhiteSpace(version))
-            return null;
-
-        var at = version.IndexOf('@');
-        return at >= 0 ? version[..at] : version;
     }
 
     private static int? ReadJavaMajor(JsonElement root)
@@ -374,65 +426,12 @@ public sealed class VersionScanner
         if (root.TryGetProperty("assetIndex", out var assetIndex))
         {
             if (assetIndex.ValueKind == JsonValueKind.Object)
-                return GetIdLike(assetIndex, "id");
+                return JsonElementReader.GetIdLike(assetIndex, "id");
 
-            return GetIdLike(assetIndex);
+            return JsonElementReader.GetIdLike(assetIndex);
         }
 
-        return GetString(root, "assets");
-    }
-
-    private static string? ResolveArtifactPath(JsonElement library)
-    {
-        if (library.TryGetProperty("downloads", out var downloads) &&
-            downloads.ValueKind == JsonValueKind.Object &&
-            downloads.TryGetProperty("artifact", out var artifact) &&
-            artifact.ValueKind == JsonValueKind.Object &&
-            artifact.TryGetProperty("path", out var artifactPath) &&
-            artifactPath.ValueKind == JsonValueKind.String)
-        {
-            return artifactPath.GetString();
-        }
-
-        var name = GetString(library, "name");
-        if (string.IsNullOrWhiteSpace(name))
-            return null;
-
-        var at = name.IndexOf('@');
-        if (at >= 0)
-            name = name[..at];
-
-        var parts = name.Split(':');
-        if (parts.Length < 3 || string.IsNullOrWhiteSpace(parts[0]) ||
-            string.IsNullOrWhiteSpace(parts[1]) || string.IsNullOrWhiteSpace(parts[2]))
-        {
-            return null;
-        }
-
-        var classifier = parts.Length >= 4 && !string.IsNullOrWhiteSpace(parts[3])
-            ? "-" + parts[3]
-            : string.Empty;
-
-        return $"{parts[0].Replace('.', '/')}/{parts[1]}/{parts[2]}/{parts[1]}-{parts[2]}{classifier}.jar";
-    }
-
-    private static bool LibraryFileExists(string librariesRoot, string relativePath)
-    {
-        try
-        {
-            var root = Path.GetFullPath(librariesRoot);
-            var fullPath = Path.GetFullPath(
-                Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
-
-            if (!fullPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            return File.Exists(fullPath);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException)
-        {
-            return false;
-        }
+        return root.GetString("assets");
     }
 
     private static bool FileExistsUnder(string directory, string fileName)
@@ -480,22 +479,6 @@ public sealed class VersionScanner
             return false;
         }
     }
-
-    private static string? GetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
-
-    private static string? GetIdLike(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) ? GetIdLike(value) : null;
-
-    private static string? GetIdLike(JsonElement value) =>
-        value.ValueKind switch
-        {
-            JsonValueKind.String => value.GetString(),
-            JsonValueKind.Number => value.GetRawText(),
-            _ => null,
-        };
 
     private sealed record PatchInfo(string? Id, string? Version, string? InheritsFrom);
 }

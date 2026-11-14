@@ -31,6 +31,21 @@ public sealed class OfflineUuidTests
     }
 
     [Fact]
+    public void Account_save_does_not_leave_a_backup_file()
+    {
+        using var temp = new TempDirectory();
+        var service = new AccountService(new Beacon.Core.Configuration.BlPaths(temp.Path));
+
+        service.LoginOffline("Steve");
+        Assert.False(File.Exists(service.AccountsFile + ".bak"));
+
+        File.WriteAllText(service.AccountsFile + ".bak", "stale backup");
+        service.LoginOffline("Alex");
+
+        Assert.False(File.Exists(service.AccountsFile + ".bak"));
+    }
+
+    [Fact]
     public void Account_session_does_not_write_a_token_to_the_account_file()
     {
         using var temp = new TempDirectory();

@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.Text.Json;
 
 namespace Beacon.Core.Launching;
@@ -42,13 +43,13 @@ internal sealed class VersionDefinition
 
         var definition = new VersionDefinition
         {
-            Id = GetString(root, "id"),
-            MainClass = GetString(root, "mainClass"),
-            Jar = GetString(root, "jar"),
-            Assets = GetString(root, "assets"),
-            Type = GetString(root, "type"),
-            InheritsFrom = GetString(root, "inheritsFrom"),
-            MinecraftArguments = GetString(root, "minecraftArguments"),
+            Id = root.GetString("id"),
+            MainClass = root.GetString("mainClass"),
+            Jar = root.GetString("jar"),
+            Assets = root.GetString("assets"),
+            Type = root.GetString("type"),
+            InheritsFrom = root.GetString("inheritsFrom"),
+            MinecraftArguments = root.GetString("minecraftArguments"),
             Root = root.TryGetProperty("root", out var rootElement) &&
                    rootElement.ValueKind == JsonValueKind.True,
         };
@@ -65,14 +66,14 @@ internal sealed class VersionDefinition
         {
             if (assetIndex.ValueKind == JsonValueKind.Object)
             {
-                definition.AssetIndexId = GetIdLike(assetIndex, "id");
-                definition.AssetIndexUrl = GetString(assetIndex, "url");
-                definition.AssetIndexSha1 = GetString(assetIndex, "sha1");
-                definition.AssetIndexSize = GetLong(assetIndex, "size");
+                definition.AssetIndexId = JsonElementReader.GetIdLike(assetIndex, "id");
+                definition.AssetIndexUrl = assetIndex.GetString("url");
+                definition.AssetIndexSha1 = assetIndex.GetString("sha1");
+                definition.AssetIndexSize = assetIndex.GetNullableLong("size");
             }
             else
             {
-                definition.AssetIndexId = GetIdLike(assetIndex);
+                definition.AssetIndexId = JsonElementReader.GetIdLike(assetIndex);
             }
         }
 
@@ -81,9 +82,9 @@ internal sealed class VersionDefinition
             downloads.TryGetProperty("client", out var client) &&
             client.ValueKind == JsonValueKind.Object)
         {
-            definition.ClientJarUrl = GetString(client, "url");
-            definition.ClientJarSha1 = GetString(client, "sha1");
-            definition.ClientJarSize = GetLong(client, "size");
+            definition.ClientJarUrl = client.GetString("url");
+            definition.ClientJarSha1 = client.GetString("sha1");
+            definition.ClientJarSize = client.GetNullableLong("size");
         }
 
         if (root.TryGetProperty("logging", out var logging) &&
@@ -91,7 +92,7 @@ internal sealed class VersionDefinition
             logging.TryGetProperty("client", out var loggingClient) &&
             loggingClient.ValueKind == JsonValueKind.Object)
         {
-            var argument = GetString(loggingClient, "argument") ?? string.Empty;
+            var argument = loggingClient.GetString("argument") ?? string.Empty;
             string? fileId = null;
             string? url = null;
             string? sha1 = null;
@@ -99,10 +100,10 @@ internal sealed class VersionDefinition
 
             if (loggingClient.TryGetProperty("file", out var file) && file.ValueKind == JsonValueKind.Object)
             {
-                fileId = GetIdLike(file, "id");
-                url = GetString(file, "url");
-                sha1 = GetString(file, "sha1");
-                size = GetLong(file, "size");
+                fileId = JsonElementReader.GetIdLike(file, "id");
+                url = file.GetString("url");
+                sha1 = file.GetString("sha1");
+                size = file.GetNullableLong("size");
             }
 
             if (!string.IsNullOrWhiteSpace(argument))
@@ -204,25 +205,4 @@ internal sealed class VersionDefinition
         target.Clear();
         target.AddRange(source);
     }
-
-    private static string? GetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
-
-    private static string? GetIdLike(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) ? GetIdLike(value) : null;
-
-    private static string? GetIdLike(JsonElement value) =>
-        value.ValueKind switch
-        {
-            JsonValueKind.String => value.GetString(),
-            JsonValueKind.Number => value.GetRawText(),
-            _ => null,
-        };
-
-    private static long? GetLong(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.TryGetInt64(out var number)
-            ? number
-            : null;
 }

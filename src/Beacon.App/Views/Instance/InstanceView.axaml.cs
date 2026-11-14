@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -344,9 +345,7 @@ public partial class InstanceView : UserControl
             var plan = await Task.Run(() =>
                 _context.RepairPlanner.CreatePlan(_folder.Id, _version.FolderName));
 
-            using var httpClient = Downloader.CreateHttpClient();
-            var downloader = new Downloader(httpClient, 8);
-            var service = new RepairService(_context.RepairPlanner, downloader);
+            var service = _context.Repair;
             var progress = new Progress<RepairProgress>(value =>
             {
                 var current = string.IsNullOrWhiteSpace(value.CurrentFile)
@@ -354,7 +353,7 @@ public partial class InstanceView : UserControl
                     : $" · {value.CurrentFile}";
                 SetStatus(
                     $"{value.Phase} {value.Completed}/{value.Total} · " +
-                    $"{FormatBytes(value.BytesPerSecond)}/s{current}");
+                    $"{ByteFormatter.Format(value.BytesPerSecond)}/s{current}");
             });
 
             var result = await service.RepairAsync(plan, plan.DefaultMirror, progress);
@@ -450,17 +449,4 @@ public partial class InstanceView : UserControl
                $"缺失库 {version.MissingLibraries}/{version.ApplicableLibraries}";
     }
 
-    private static string FormatBytes(long bytes)
-    {
-        const double unit = 1024;
-        if (bytes < unit)
-            return $"{bytes} B";
-
-        var value = bytes / unit;
-        if (value < unit)
-            return $"{value:0.0} KB";
-
-        value /= unit;
-        return value < unit ? $"{value:0.0} MB" : $"{value / unit:0.00} GB";
-    }
 }

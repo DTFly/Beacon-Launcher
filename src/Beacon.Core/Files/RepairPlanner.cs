@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -63,10 +64,6 @@ public sealed class RepairPlanner
         if (!folder.Exists)
             throw new RepairException($"游戏文件夹不可用：{folder.Path}");
 
-        var settings = _settingsService.Get();
-        GlobalSettingsService.Normalize(settings);
-        GlobalSettingsService.Validate(settings);
-
         var scan = _scanner.Scan(folder);
         var summary = scan.Versions.FirstOrDefault(v =>
                           string.Equals(v.FolderName, versionNameOrId, StringComparison.OrdinalIgnoreCase))
@@ -81,6 +78,18 @@ public sealed class RepairPlanner
             throw new RepairException(
                 $"在文件夹 {folder.Name} 中找不到版本 {versionNameOrId}。可用版本：{available}");
         }
+
+        return CreatePlan(folder, summary);
+    }
+
+    public RepairPlan CreatePlan(GameFolder folder, VersionSummary summary)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(summary);
+
+        var settings = _settingsService.Get();
+        GlobalSettingsService.Normalize(settings);
+        GlobalSettingsService.Validate(settings);
 
         var definition = new VersionRepository(folder.Path).Load(summary);
         var assetsDirectory = Path.GetFullPath(Path.Combine(folder.Path, "assets"));
@@ -230,6 +239,29 @@ public sealed class RepairPlanner
         Action<string> warn,
         Action<string, RepairItemKind, string> issue)
     {
+        if (summary.Loader == LoaderKind.Forge && IsLegacyForgeLoaderVersion(summary.LoaderVersion))
+            return;
+
+        // NeoForge 1.20.1 使用 net.neoforged:forge 旧坐标，安装器不会
+        // 生成 net/neoforged/neoforge/<version>/neoforge-<version>-client.jar。
+        if (summary.Loader == LoaderKind.NeoForge &&
+            string.Equals(summary.BaseVersion, "1.20.1", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (summary.Loader == LoaderKind.NeoForge)
+        {
+            var neoForgeVersion = FindNeoForgeVersion(definition, summary);
+            if (neoForgeVersion is not null &&
+                int.TryParse(neoForgeVersion.Split('.')[0], out var major) &&
+                major >= 26)
+            {
+                // NeoForge 26 起安装器不再生成独立的 client jar。
+                return;
+            }
+        }
+
         string expectedPath;
         string loaderRoot;
         string versionPrefix;
@@ -307,6 +339,9 @@ public sealed class RepairPlanner
         }
     }
 
+    private static bool IsLegacyForgeLoaderVersion(string? loaderVersion) =>
+        int.TryParse(loaderVersion?.Split('.')[0], out var major) && major < 25;
+
     private static string? FindCompatibleClientJar(
         string loaderRoot,
         string versionPrefix,
@@ -334,7 +369,7 @@ public sealed class RepairPlanner
 
                 foreach (var file in Directory.EnumerateFiles(directory, filePattern))
                 {
-                    if (!IsZipArchive(file))
+                    if (!PathUtility.IsZipArchive(file))
                         continue;
 
                     candidates.Add((version, file));
@@ -353,19 +388,6 @@ public sealed class RepairPlanner
             .FirstOrDefault();
     }
 
-    private static bool IsZipArchive(string path)
-    {
-        try
-        {
-            using var archive = ZipFile.OpenRead(path);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
     private static void AddImplicitForgeLibraries(
         VersionSummary summary,
         string librariesDirectory,
@@ -377,6 +399,12 @@ public sealed class RepairPlanner
         {
             return;
         }
+
+        // 这些拆分库从 Forge 37（1.17）开始发布；更早的 Forge 把它们放在
+        // universal jar 内，按相同坐标拼 URL 会得到不存在的文件。
+        var majorText = summary.LoaderVersion.Split('.')[0];
+        if (!int.TryParse(majorText, out var major) || major < 37)
+            return;
 
         var version = $"{summary.BaseVersion}-{summary.LoaderVersion}";
         var artifacts = new (string Name, string? Classifier)[]
@@ -414,6 +442,11 @@ public sealed class RepairPlanner
         Action<RepairItem> addItem)
     {
         if (summary.Loader != LoaderKind.NeoForge)
+            return;
+
+        // NeoForge 1.20.1 使用 net.neoforged:forge 的旧坐标，不发布
+        // net.neoforged:neoforge 的 universal jar。
+        if (string.Equals(summary.BaseVersion, "1.20.1", StringComparison.OrdinalIgnoreCase))
             return;
 
         var version = FindNeoForgeVersion(definition, summary);
@@ -525,8 +558,8 @@ public sealed class RepairPlanner
                     continue;
                 }
 
-                var hash = GetString(entry.Value, "hash");
-                var size = GetLong(entry.Value, "size");
+                var hash = entry.Value.GetString("hash");
+                var size = entry.Value.GetNullableLong("size");
 
                 if (!FileIntegrity.IsSha1(hash))
                 {
@@ -562,13 +595,4 @@ public sealed class RepairPlanner
         return new AssetRepairPlan(items, issues, warnings);
     }
 
-    private static string? GetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
-
-    private static long? GetLong(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.TryGetInt64(out var number)
-            ? number
-            : null;
 }

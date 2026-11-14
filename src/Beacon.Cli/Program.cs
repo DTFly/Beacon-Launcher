@@ -1,3 +1,4 @@
+using Beacon.Core.Utilities;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -164,7 +165,11 @@ internal static class Program
             "plan" => RunPlan(options, paths),
             "launch" => RunLaunch(options, paths),
             "repair" => RunRepair(options, paths),
+            "versions" => RunVersions(options, paths),
+            "loader-versions" => RunLoaderVersions(options, paths),
             "install" => RunInstall(options, paths),
+            "modify" => RunModify(options, paths),
+            "instances" => RunInstances(options, paths),
             _ => UnknownCommand(command),
         };
     }
@@ -951,14 +956,14 @@ internal static class Program
         {
             Console.Error.WriteLine(
                 "用法: beacon repair <folderId|path> <version> " +
-                "[--mirror auto|official|bmclapi] [--concurrency 1-32] [--json]");
+                "[--mirror auto|official|bmclapi] [--concurrency 1-64] [--json]");
             return 1;
         }
 
-        var concurrency = options.Concurrency ?? 8;
-        if (concurrency is < 1 or > 32)
+        var concurrency = options.Concurrency ?? 16;
+        if (concurrency is < 1 or > 64)
         {
-            Console.Error.WriteLine("--concurrency 必须在 1 到 32 之间。");
+            Console.Error.WriteLine("--concurrency 必须在 1 到 64 之间。");
             return 1;
         }
 
@@ -1046,55 +1051,145 @@ internal static class Program
         }
     }
 
+    private static int RunVersions(CliOptions options, BlPaths paths)
+    {
+        var mirror = ResolveMirror(options, paths);
+        using var http = Downloader.CreateHttpClient();
+        var service = new GameInstallService(
+            paths,
+            http,
+            new Downloader(http, options.Concurrency ?? 16),
+            CreateFolderService(options, paths),
+            new ConfigService(paths));
+
+        var versions = service
+            .GetMinecraftVersionsAsync(options.IncludeSnapshots, mirror, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+
+        if (options.Json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(versions, JsonOutputOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"Minecraft 版本：{versions.Count}");
+        foreach (var version in versions)
+        {
+            var date = version.ReleaseTime == default
+                ? string.Empty
+                : version.ReleaseTime.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            Console.WriteLine($"- {version.Id}（{version.Type}，{date}）");
+        }
+
+        return 0;
+    }
+
+    private static int RunLoaderVersions(CliOptions options, BlPaths paths)
+    {
+        if (options.Positionals.Count < 3)
+        {
+            Console.Error.WriteLine("用法: beacon loader-versions <fabric|forge|neoforge> <minecraftVersion> [--json]");
+            return 1;
+        }
+
+        var loader = ParseLoader(options.Positionals[1]);
+        if (loader is null || loader == LoaderKind.Vanilla)
+        {
+            Console.Error.WriteLine("加载器只能是 fabric、forge 或 neoforge。");
+            return 1;
+        }
+
+        var mirror = ResolveMirror(options, paths);
+        using var http = Downloader.CreateHttpClient();
+        var service = new GameInstallService(
+            paths,
+            http,
+            new Downloader(http, options.Concurrency ?? 16),
+            CreateFolderService(options, paths),
+            new ConfigService(paths));
+
+        var versions = service
+            .GetLoaderVersionsAsync(
+                loader.Value,
+                options.Positionals[2],
+                mirror,
+                CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+
+        if (options.Json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(versions, JsonOutputOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"{loader} 版本（Minecraft {options.Positionals[2]}）：{versions.Count}");
+        foreach (var version in versions.Take(40))
+        {
+            var label = string.IsNullOrWhiteSpace(version.Label) ? string.Empty : $"（{version.Label}）";
+            Console.WriteLine($"- {version.Version}{label}");
+        }
+
+        if (versions.Count > 40)
+            Console.WriteLine($"... 还有 {versions.Count - 40} 个");
+
+        return 0;
+    }
+
     private static int RunInstall(CliOptions options, BlPaths paths)
     {
         if (options.Positionals.Count < 3)
         {
             Console.Error.WriteLine(
-                "用法: beacon install <folderId|path> <version> " +
-                "[--mirror auto|official|bmclapi] [--concurrency 1-32] [--json]");
+                "用法: beacon install <folderId|path> <minecraftVersion> " +
+                "[--loader vanilla|fabric|forge|neoforge] [--loader-version <version>] " +
+                "[--name <instance>] [--java-path <java.exe>] [--mirror auto|official|bmclapi] " +
+                "[--concurrency 1-64] [--json]");
             return 1;
         }
 
-        var concurrency = options.Concurrency ?? 8;
-        if (concurrency is < 1 or > 32)
-        {
-            Console.Error.WriteLine("--concurrency 必须在 1 到 32 之间。");
-            return 1;
-        }
-
-        var configService = new ConfigService(paths);
         var folderService = CreateFolderService(options, paths);
-        var isolationStore = new IsolationStore(paths.IsolationFile);
-        var scanner = new VersionScanner(isolationStore);
-        var planner = new RepairPlanner(folderService, scanner, configService);
-        var settingsService = new GlobalSettingsService(configService);
-        var settings = settingsService.Get();
-        var mirror = string.IsNullOrWhiteSpace(options.Mirror)
-            ? MirrorResolver.Parse(settings.Mirror)
-            : MirrorResolver.Parse(options.Mirror);
-
-        using var httpClient = Downloader.CreateHttpClient();
-        var downloader = new Downloader(httpClient, concurrency);
-        var repairService = new RepairService(planner, downloader);
-        var manifestClient = new VersionManifestClient(httpClient);
-        var installer = new VanillaInstallService(
-            folderService,
-            manifestClient,
-            planner,
-            repairService,
-            downloader,
-            isolationStore,
-            settingsService);
-
-        if (!options.Json)
+        var folder = folderService.FindFolder(options.Positionals[1]);
+        if (folder is null)
         {
-            Console.WriteLine(
-                $"安装 {options.Positionals[2]} · 镜像: {MirrorResolver.Describe(mirror)} · 并发: {concurrency}");
-            Console.WriteLine("正在获取版本清单；有效文件不会重复下载。按 Ctrl+C 可取消。");
-            Console.WriteLine();
+            Console.Error.WriteLine($"找不到游戏文件夹：{options.Positionals[1]}");
+            return 1;
         }
 
+        if (!folder.Exists)
+        {
+            Console.Error.WriteLine($"游戏文件夹不可用：{folder.Path}");
+            return 1;
+        }
+
+        var loader = ParseLoader(options.Loader ?? "vanilla");
+        if (loader is null)
+        {
+            Console.Error.WriteLine("加载器只能是 vanilla、fabric、forge 或 neoforge。");
+            return 1;
+        }
+
+        var mirror = ResolveMirror(options, paths);
+        var configService = new ConfigService(paths);
+        using var http = Downloader.CreateHttpClient();
+        var service = new GameInstallService(
+            paths,
+            http,
+            new Downloader(http, options.Concurrency ?? 16),
+            folderService,
+            configService);
+
+        var request = new GameInstallRequest(
+            folder,
+            options.Name ?? string.Empty,
+            options.Positionals[2],
+            loader.Value,
+            options.LoaderVersion,
+            options.JavaPath ?? options.PlanJavaPath,
+            mirror);
+
+        var progress = options.Json ? null : new InstallProgressWriter();
         using var cts = new CancellationTokenSource();
         ConsoleCancelEventHandler handler = (_, eventArgs) =>
         {
@@ -1103,57 +1198,23 @@ internal static class Program
         };
         Console.CancelKeyPress += handler;
 
-        var consoleGate = new object();
-        var lastPhase = string.Empty;
-        IProgress<RepairProgress>? progress = null;
-        if (!options.Json && !Console.IsOutputRedirected)
-        {
-            progress = new Progress<RepairProgress>(value =>
-            {
-                lock (consoleGate)
-                {
-                    if (!string.Equals(lastPhase, value.Phase, StringComparison.Ordinal))
-                    {
-                        if (lastPhase.Length > 0)
-                            Console.WriteLine();
-                        lastPhase = value.Phase;
-                    }
-
-                    Console.Write("\r" + FormatProgress(value));
-                    if (value.Total > 0 && value.Completed >= value.Total)
-                        Console.WriteLine();
-                }
-            });
-        }
-
         try
         {
-            var result = installer
-                .InstallAsync(
-                    options.Positionals[1],
-                    options.Positionals[2],
-                    mirror,
-                    progress,
-                    cts.Token)
+            var result = service
+                .InstallAsync(request, progress, cts.Token)
                 .GetAwaiter()
                 .GetResult();
 
             if (options.Json)
-            {
                 Console.WriteLine(JsonSerializer.Serialize(result, JsonOutputOptions));
-            }
             else
-            {
-                Console.WriteLine();
-                Console.WriteLine($"安装完成：{result.VersionId} → {result.VersionDirectory}");
-                PrintRepairResult(result.Repair);
-            }
+                PrintInstallResult("已创建实例", result);
 
-            return result.Succeeded ? 0 : 1;
+            return 0;
         }
         catch (OperationCanceledException)
         {
-            Console.Error.WriteLine("安装已取消；已下载的有效文件会保留。");
+            Console.Error.WriteLine("安装已取消；未完成的临时目录已清理。");
             return 130;
         }
         finally
@@ -1162,12 +1223,255 @@ internal static class Program
         }
     }
 
+    private static int RunModify(CliOptions options, BlPaths paths)
+    {
+        if (options.Positionals.Count < 3 || string.IsNullOrWhiteSpace(options.Loader))
+        {
+            Console.Error.WriteLine(
+                "用法: beacon modify <folderId|path> <instance> " +
+                "--loader vanilla|fabric|forge|neoforge [--loader-version <version>] " +
+                "[--java-path <java.exe>] [--mirror auto|official|bmclapi] [--json]");
+            return 1;
+        }
+
+        var folderService = CreateFolderService(options, paths);
+        var folder = folderService.FindFolder(options.Positionals[1]);
+        if (folder is null || !folder.Exists)
+        {
+            Console.Error.WriteLine($"游戏文件夹不可用：{options.Positionals[1]}");
+            return 1;
+        }
+
+        var loader = ParseLoader(options.Loader);
+        if (loader is null)
+        {
+            Console.Error.WriteLine("加载器只能是 vanilla、fabric、forge 或 neoforge。");
+            return 1;
+        }
+
+        var mirror = ResolveMirror(options, paths);
+        using var http = Downloader.CreateHttpClient();
+        var service = new GameInstallService(
+            paths,
+            http,
+            new Downloader(http, options.Concurrency ?? 16),
+            folderService,
+            new ConfigService(paths));
+
+        var request = new GameInstallRequest(
+            folder,
+            options.Positionals[2],
+            string.Empty,
+            loader.Value,
+            options.LoaderVersion,
+            options.JavaPath ?? options.PlanJavaPath,
+            mirror);
+
+        var progress = options.Json ? null : new InstallProgressWriter();
+        using var cts = new CancellationTokenSource();
+        ConsoleCancelEventHandler handler = (_, eventArgs) =>
+        {
+            eventArgs.Cancel = true;
+            cts.Cancel();
+        };
+        Console.CancelKeyPress += handler;
+
+        try
+        {
+            var result = service
+                .ModifyAsync(request, progress, cts.Token)
+                .GetAwaiter()
+                .GetResult();
+
+            if (options.Json)
+                Console.WriteLine(JsonSerializer.Serialize(result, JsonOutputOptions));
+            else
+                PrintInstallResult("已修改实例", result);
+
+            return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("修改已取消。");
+            return 130;
+        }
+        finally
+        {
+            Console.CancelKeyPress -= handler;
+        }
+    }
+
+    private static int RunInstances(CliOptions options, BlPaths paths)
+    {
+        if (options.Positionals.Count < 2)
+        {
+            Console.Error.WriteLine(
+                "用法: beacon instances <list|rename|delete|duplicate> ...");
+            return 1;
+        }
+
+        var action = options.Positionals[1].ToLowerInvariant();
+        var folderService = CreateFolderService(options, paths);
+        var manager = new InstanceManager(paths, new ConfigService(paths));
+
+        var folder = options.Positionals.Count >= 3
+            ? folderService.FindFolder(options.Positionals[2])
+            : folderService.GetSelectedFolder();
+        if (folder is null)
+        {
+            Console.Error.WriteLine("找不到游戏文件夹。");
+            return 1;
+        }
+
+        switch (action)
+        {
+            case "list":
+            {
+                var versions = manager.List(folder);
+                if (options.Json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(
+                        new
+                        {
+                            folder = new { folder.Id, folder.Name, folder.Path },
+                            versions,
+                        },
+                        JsonOutputOptions));
+                    return 0;
+                }
+
+                Console.WriteLine($"实例（{folder.Name}，{versions.Count} 个）:");
+                foreach (var version in versions)
+                {
+                    var loader = version.Loader == LoaderKind.Vanilla
+                        ? "原版"
+                        : version.Loader.ToString();
+                    if (!string.IsNullOrWhiteSpace(version.LoaderVersion))
+                        loader += " " + version.LoaderVersion;
+
+                    Console.WriteLine($"- {version.FolderName}");
+                    Console.WriteLine(
+                        $"    {version.BaseVersion ?? "未知"} · {loader} · " +
+                        $"隔离 {(version.Isolated ? "是" : "否")} · " +
+                        $"JSON {version.VersionJsonPath}");
+                }
+
+                return 0;
+            }
+
+            case "rename":
+            {
+                if (options.Positionals.Count < 5)
+                {
+                    Console.Error.WriteLine(
+                        "用法: beacon instances rename <folderId|path> <instance> <newName>");
+                    return 1;
+                }
+
+                manager.Rename(folder, options.Positionals[3], options.Positionals[4]);
+                Console.WriteLine($"已重命名：{options.Positionals[3]} -> {options.Positionals[4]}");
+                return 0;
+            }
+
+            case "delete":
+            {
+                if (options.Positionals.Count < 4)
+                {
+                    Console.Error.WriteLine(
+                        "用法: beacon instances delete <folderId|path> <instance> --yes");
+                    return 1;
+                }
+
+                if (!options.Yes)
+                {
+                    Console.Error.WriteLine("删除实例需要 --yes 确认。");
+                    return 1;
+                }
+
+                manager.Delete(folder, options.Positionals[3]);
+                Console.WriteLine($"已删除实例：{options.Positionals[3]}");
+                return 0;
+            }
+
+            case "duplicate":
+            {
+                if (options.Positionals.Count < 5)
+                {
+                    Console.Error.WriteLine(
+                        "用法: beacon instances duplicate <folderId|path> <instance> <newName>");
+                    return 1;
+                }
+
+                manager.Duplicate(folder, options.Positionals[3], options.Positionals[4]);
+                Console.WriteLine($"已复制实例：{options.Positionals[3]} -> {options.Positionals[4]}");
+                return 0;
+            }
+
+            default:
+                Console.Error.WriteLine($"未知实例操作：{action}");
+                return 1;
+        }
+    }
+
+    private static void PrintInstallResult(string title, GameInstallResult result)
+    {
+        Console.WriteLine($"{title}：{result.InstanceName}");
+        Console.WriteLine($"Minecraft: {result.MinecraftVersion}");
+        var loader = result.Loader == LoaderKind.Vanilla
+            ? "原版"
+            : result.Loader + (string.IsNullOrWhiteSpace(result.LoaderVersion)
+                ? string.Empty
+                : " " + result.LoaderVersion);
+        Console.WriteLine($"加载器: {loader}");
+        Console.WriteLine($"目录: {result.VersionDirectory}");
+        Console.WriteLine($"JSON: {result.VersionJsonPath}");
+        Console.WriteLine($"客户端 Jar: {result.ClientJarPath}");
+
+        foreach (var warning in result.Warnings.Take(10))
+            Console.WriteLine($"警告: {warning}");
+        if (result.Warnings.Count > 10)
+            Console.WriteLine($"... 还有 {result.Warnings.Count - 10} 条警告");
+    }
+
+    private static LoaderKind? ParseLoader(string? value) =>
+        value?.Trim().ToLowerInvariant() switch
+        {
+            "" or "vanilla" => LoaderKind.Vanilla,
+            "fabric" => LoaderKind.Fabric,
+            "forge" => LoaderKind.Forge,
+            "neoforge" => LoaderKind.NeoForge,
+            _ => null,
+        };
+
+    private static MirrorMode ResolveMirror(CliOptions options, BlPaths paths)
+    {
+        if (!string.IsNullOrWhiteSpace(options.Mirror))
+            return MirrorResolver.Parse(options.Mirror);
+
+        var config = new ConfigService(paths).LoadOrCreate();
+        return MirrorResolver.Parse(config.Global.Mirror);
+    }
+
+    private sealed class InstallProgressWriter : IProgress<InstallProgress>
+    {
+        private string? _phase;
+
+        public void Report(InstallProgress value)
+        {
+            if (string.Equals(_phase, value.Phase, StringComparison.Ordinal))
+                return;
+
+            _phase = value.Phase;
+            Console.WriteLine(value.Phase);
+        }
+    }
+
     private static string FormatProgress(RepairProgress progress)
     {
         var percent = progress.Total == 0
             ? 100
             : progress.Completed * 100 / progress.Total;
-        var speed = FormatBytes(progress.BytesPerSecond) + "/s";
+        var speed = ByteFormatter.Format(progress.BytesPerSecond) + "/s";
 
         var file = progress.CurrentFile ?? string.Empty;
         if (file.Length > 40)
@@ -1183,7 +1487,7 @@ internal static class Program
             $"检查 {result.Checked} 个文件：下载 {result.Downloaded}，" +
             $"已有效 {result.Skipped}，失败 {result.Failed}。");
         Console.WriteLine(
-            $"下载量: {FormatBytes(result.BytesDownloaded)} · " +
+            $"下载量: {ByteFormatter.Format(result.BytesDownloaded)} · " +
             $"HTTP 请求: {result.HttpRequests} · 用时: {result.Duration:hh\\:mm\\:ss}");
 
         if (result.Warnings.Count > 0)
@@ -1215,23 +1519,6 @@ internal static class Program
         }
 
         Console.WriteLine(result.Downloaded > 0 ? "修复完成。" : "所有文件均已有效，无需下载。");
-    }
-
-    private static string FormatBytes(long bytes)
-    {
-        const double unit = 1024;
-        if (bytes < unit)
-            return $"{bytes} B";
-
-        var value = bytes / unit;
-        if (value < unit)
-            return $"{value:0.0} KB";
-
-        value /= unit;
-        if (value < unit)
-            return $"{value:0.0} MB";
-
-        return $"{value / unit:0.00} GB";
     }
 
     private static GameFolderService CreateFolderService(CliOptions options, BlPaths paths)
@@ -1325,6 +1612,26 @@ internal static class Program
                     options.IsolationMode = ReadOptionValue(args, ref i, "--isolation");
                     if (options.IsolationMode is null)
                         return false;
+                    break;
+
+                case "--loader":
+                    options.Loader = ReadOptionValue(args, ref i, "--loader");
+                    if (options.Loader is null)
+                        return false;
+                    break;
+
+                case "--loader-version":
+                    options.LoaderVersion = ReadOptionValue(args, ref i, "--loader-version");
+                    if (options.LoaderVersion is null)
+                        return false;
+                    break;
+
+                case "--snapshots":
+                    options.IncludeSnapshots = true;
+                    break;
+
+                case "--yes":
+                    options.Yes = true;
                     break;
 
                 case "--mirror":
@@ -1492,9 +1799,18 @@ internal static class Program
         Console.WriteLine("  beacon launch <folderId|path> <version> --offline <name>");
         Console.WriteLine("         [--java <java.exe>] [--account <id|name>]");
         Console.WriteLine("  beacon repair <folderId|path> <version> [--mirror auto|official|bmclapi]");
-        Console.WriteLine("         [--concurrency 1-32] [--json]");
-        Console.WriteLine("  beacon install <folderId|path> <version> [--mirror auto|official|bmclapi]");
-        Console.WriteLine("         [--concurrency 1-32] [--json]");
+        Console.WriteLine("         [--concurrency 1-64] [--json]");
+        Console.WriteLine("  beacon versions [--snapshots] [--json]");
+        Console.WriteLine("  beacon loader-versions <fabric|forge|neoforge> <minecraftVersion> [--json]");
+        Console.WriteLine("  beacon install <folderId|path> <minecraftVersion> [--loader vanilla|fabric|forge|neoforge]");
+        Console.WriteLine("         [--loader-version <version>] [--name <instance>] [--java-path <java.exe>]");
+        Console.WriteLine("         [--mirror auto|official|bmclapi] [--concurrency 1-64] [--json]");
+        Console.WriteLine("  beacon modify <folderId|path> <instance> --loader vanilla|fabric|forge|neoforge");
+        Console.WriteLine("         [--loader-version <version>] [--java-path <java.exe>] [--json]");
+        Console.WriteLine("  beacon instances list [folderId|path] [--json]");
+        Console.WriteLine("  beacon instances rename <folderId|path> <instance> <newName>");
+        Console.WriteLine("  beacon instances delete <folderId|path> <instance> --yes");
+        Console.WriteLine("  beacon instances duplicate <folderId|path> <instance> <newName>");
         Console.WriteLine("  beacon config path");
         Console.WriteLine("  beacon config init");
         Console.WriteLine("  beacon config show");
@@ -1516,6 +1832,10 @@ internal static class Program
         public List<string> JvmArgs { get; } = [];
         public bool ClearJvmArgs { get; set; }
         public string? IsolationMode { get; set; }
+        public string? Loader { get; set; }
+        public string? LoaderVersion { get; set; }
+        public bool IncludeSnapshots { get; set; }
+        public bool Yes { get; set; }
         public string? Mirror { get; set; }
         public int? Concurrency { get; set; }
         public int? WindowWidth { get; set; }

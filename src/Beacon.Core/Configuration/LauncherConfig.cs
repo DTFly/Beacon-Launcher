@@ -8,6 +8,12 @@ public sealed class LauncherConfig
     public Dictionary<string, string> LastVersionByFolder { get; set; } = new(StringComparer.Ordinal);
     public GlobalSettings Global { get; set; } = new();
     public Dictionary<string, VersionOverride> VersionOverrides { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>启动器主窗口宽度；0 表示尚未保存过。</summary>
+    public double LauncherWindowWidth { get; set; }
+
+    /// <summary>启动器主窗口高度；0 表示尚未保存过。</summary>
+    public double LauncherWindowHeight { get; set; }
 }
 
 public enum GameFolderKind

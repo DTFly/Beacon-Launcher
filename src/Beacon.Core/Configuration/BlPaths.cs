@@ -11,6 +11,11 @@ public sealed class BlPaths
     public string CacheDirectory => Path.Combine(Root, "cache");
     public string IsolationFile => Path.Combine(CacheDirectory, "isolation.json");
     public string MetadataCacheDirectory => Path.Combine(CacheDirectory, "metadata");
+    public string ClientJarCacheDirectory => Path.Combine(CacheDirectory, "client-jars");
+    public string InstanceMetadataDirectory => Path.Combine(CacheDirectory, "instances");
+    public string ModIconCacheDirectory => Path.Combine(CacheDirectory, "mod-icons");
+    public string ModCacheDirectory => Path.Combine(CacheDirectory, "mod-cache");
+    public string TempDirectory => Path.Combine(CacheDirectory, "temp");
     public string NativesDirectory => Path.Combine(CacheDirectory, "natives");
     public string LogsDirectory => Path.Combine(Root, "logs");
     public string RuntimeDirectory => Path.Combine(Root, "runtime");
@@ -40,6 +45,11 @@ public sealed class BlPaths
         Directory.CreateDirectory(Root);
         Directory.CreateDirectory(CacheDirectory);
         Directory.CreateDirectory(MetadataCacheDirectory);
+        Directory.CreateDirectory(ClientJarCacheDirectory);
+        Directory.CreateDirectory(InstanceMetadataDirectory);
+        Directory.CreateDirectory(ModIconCacheDirectory);
+        Directory.CreateDirectory(ModCacheDirectory);
+        Directory.CreateDirectory(TempDirectory);
         Directory.CreateDirectory(NativesDirectory);
         Directory.CreateDirectory(LogsDirectory);
         Directory.CreateDirectory(RuntimeDirectory);
