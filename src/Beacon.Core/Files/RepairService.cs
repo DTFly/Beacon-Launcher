@@ -141,6 +141,8 @@ public sealed class RepairService
                         assetPlan.Items,
                         _downloader.AssetConcurrency)
                     .ConfigureAwait(false);
+
+                MapLegacyAssets(plan, failures, warnings, cancellationToken);
             }
         }
 
@@ -156,6 +158,43 @@ public sealed class RepairService
             Duration: stopwatch.Elapsed,
             Failures: failures,
             Warnings: warnings.Distinct(StringComparer.Ordinal).ToList());
+    }
+
+    private static void MapLegacyAssets(
+        RepairPlan plan,
+        List<RepairFailure> failures,
+        List<string> warnings,
+        CancellationToken cancellationToken)
+    {
+        if (plan.AssetIndex is null || !File.Exists(plan.AssetIndex.Path))
+            return;
+
+        LegacyAssetLayout layout;
+        try
+        {
+            layout = LegacyAssetMapper.ReadLayout(
+                plan.AssetIndex.Path,
+                plan.AssetsDirectory,
+                plan.GameDirectory,
+                plan.AssetIndex.Id);
+        }
+        catch (Exception ex) when (ex is LegacyAssetException or IOException or
+                                       UnauthorizedAccessException)
+        {
+            warnings.Add($"旧版资源映射已跳过：{ex.Message}");
+            return;
+        }
+
+        warnings.AddRange(layout.Warnings);
+        if (!layout.RequiresMapping)
+            return;
+
+        var result = LegacyAssetMapper.Materialize(
+            layout,
+            cancellationToken,
+            verifyExistingContent: true);
+        warnings.AddRange(result.Warnings);
+        failures.AddRange(result.Failures);
     }
 
     private sealed class Counters

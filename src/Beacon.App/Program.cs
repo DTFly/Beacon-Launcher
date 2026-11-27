@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Beacon.App.Services.Updates;
 
 namespace Beacon.App;
 
@@ -11,6 +12,13 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // 更新器模式不加载 Avalonia，避免替换过程中弹出第二个界面。
+        if (UpdateApplier.TryHandle(args, out var updateExitCode))
+        {
+            Environment.Exit(updateExitCode);
+            return;
+        }
+
         EnablePerMonitorDpiAwareness();
 
         try

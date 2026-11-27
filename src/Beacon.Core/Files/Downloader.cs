@@ -1,9 +1,8 @@
 using System.Buffers;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Sockets;
 using System.Security.Cryptography;
-using Beacon.Core.Build;
+using Beacon.Core.Utilities;
 using Microsoft.Win32.SafeHandles;
 
 namespace Beacon.Core.Files;
@@ -35,7 +34,6 @@ public sealed class Downloader
     private const int BufferSize = 256 * 1024;
     private const int MaxRedirects = 10;
     private const int IdleResetIntervalMs = 1000;
-    private const int ConnectTimeoutSeconds = 8;
 
     private readonly HttpClient _httpClient;
     private readonly DownloaderOptions _options;
@@ -63,87 +61,7 @@ public sealed class Downloader
         AssetConcurrency = Math.Clamp(MaxConcurrency * 2, MaxConcurrency, 64);
         _segmentGate = new SemaphoreSlim(Math.Clamp(MaxConcurrency, 4, 16));
 
-        if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
-            _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BuildInfo.UserAgent);
-    }
-
-    public static HttpClient CreateHttpClient()
-    {
-        var handler = new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            AutomaticDecompression = DecompressionMethods.None,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-            MaxConnectionsPerServer = 64,
-            EnableMultipleHttp2Connections = true,
-            ConnectCallback = ConnectAsync,
-        };
-
-        return new HttpClient(handler)
-        {
-            Timeout = Timeout.InfiniteTimeSpan,
-            DefaultRequestVersion = HttpVersion.Version20,
-            DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
-        };
-    }
-
-    private static async ValueTask<Stream> ConnectAsync(
-        SocketsHttpConnectionContext context,
-        CancellationToken cancellationToken)
-    {
-        var host = context.DnsEndPoint.Host;
-        var port = context.DnsEndPoint.Port;
-
-        IPAddress[] addresses;
-        try
-        {
-            addresses = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
-        }
-        catch (SocketException ex)
-        {
-            throw new HttpRequestException($"无法解析下载主机：{host}", ex);
-        }
-
-        if (addresses.Length == 0)
-            throw new HttpRequestException($"下载主机没有可用地址：{host}");
-
-        // Prefer IPv4: some networks advertise IPv6 but silently drop it, which
-        // turns every request into a long SYN_SENT timeout. Fall back to IPv6.
-        var ordered = addresses
-            .OrderBy(address => address.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)
-            .ToList();
-
-        Exception? lastError = null;
-        foreach (var address in ordered)
-        {
-            var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp)
-            {
-                NoDelay = true,
-            };
-
-            try
-            {
-                using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                connectTimeout.CancelAfter(TimeSpan.FromSeconds(ConnectTimeoutSeconds));
-                await socket
-                    .ConnectAsync(new IPEndPoint(address, port), connectTimeout.Token)
-                    .ConfigureAwait(false);
-                return new NetworkStream(socket, ownsSocket: true);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                socket.Dispose();
-                throw;
-            }
-            catch (Exception ex) when (ex is SocketException or OperationCanceledException or IOException)
-            {
-                socket.Dispose();
-                lastError = ex;
-            }
-        }
-
-        throw new HttpRequestException($"无法连接下载主机：{host}:{port}", lastError);
+        HttpClients.EnsureUserAgent(_httpClient);
     }
 
     public async Task<DownloadOutcome> DownloadAsync(

@@ -21,11 +21,39 @@ public static class PathUtility
             result = result.TrimEnd('.');
         if (maxLength > 0 && result.Length > maxLength)
             result = result[..maxLength];
-        return string.IsNullOrWhiteSpace(result) ? fallback : result;
+        return string.IsNullOrWhiteSpace(result) || result is "." or ".."
+            ? fallback
+            : result;
     }
 
     public static string SafeCacheName(string value) =>
         SanitizeFileName(value, "value");
+
+    /// <summary>
+    /// 把相对路径安全地组合到根目录下；包含 ..、绝对路径或超出根目录时返回 null。
+    /// </summary>
+    public static string? CombineUnder(string root, string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
+            return null;
+
+        try
+        {
+            var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            var combined = Path.GetFullPath(
+                Path.Combine(fullRoot, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+
+            return combined.StartsWith(
+                fullRoot + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase)
+                ? combined
+                : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
 
     public static void TryDeleteDirectory(string path)
     {

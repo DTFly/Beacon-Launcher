@@ -1,11 +1,11 @@
 using System.Text;
 using System.Text.Json;
+using Beacon.Core.Utilities;
 
 namespace Beacon.Core.Configuration;
 
 public sealed class ConfigService
 {
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private readonly BlPaths _paths;
 
     public ConfigService(BlPaths paths)
@@ -49,19 +49,8 @@ public sealed class ConfigService
         _paths.EnsureCreated();
 
         var json = JsonSerializer.Serialize(config, ConfigJsonContext.Default.LauncherConfig);
-        var tempFile = _paths.ConfigFile + ".tmp";
-
-        try
-        {
-            File.WriteAllText(tempFile, json, Utf8NoBom);
-            File.Move(tempFile, _paths.ConfigFile, overwrite: true);
-            TryDelete(_paths.ConfigFile + ".bak");
-        }
-        finally
-        {
-            if (File.Exists(tempFile))
-                File.Delete(tempFile);
-        }
+        AtomicFile.WriteAllText(_paths.ConfigFile, json);
+        TryDelete(_paths.ConfigFile + ".bak");
     }
 
     private static void TryDelete(string path)

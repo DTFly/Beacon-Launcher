@@ -1,0 +1,96 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:animations="using:Beacon.App.Animations">
+  <!--
+    所有 XAML 动效统一在这里定义。
+    页面只添加 motion-* 类名，不重复声明过渡时长或属性。
+  -->
+  <Style Selector="Border.motion-background">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background"
+                         Duration="{x:Static animations:BeaconAnimations.HoverDuration}"
+                         Easing="{x:Static animations:BeaconAnimations.StandardEasing}" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="TextBlock.motion-foreground">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Foreground"
+                         Duration="{x:Static animations:BeaconAnimations.HoverDuration}"
+                         Easing="{x:Static animations:BeaconAnimations.StandardEasing}" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Ellipse.motion-fill">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Fill"
+                         Duration="{x:Static animations:BeaconAnimations.HoverDuration}"
+                         Easing="{x:Static animations:BeaconAnimations.StandardEasing}" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Control.motion-overlay">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="RenderTransform" Value="translateY(0px)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity"
+                          Duration="{x:Static animations:BeaconAnimations.OverlayDuration}"
+                          Easing="{x:Static animations:BeaconAnimations.StandardEasing}" />
+        <TransformOperationsTransition Property="RenderTransform"
+                                       Duration="{x:Static animations:BeaconAnimations.OverlayDuration}"
+                                       Easing="{x:Static animations:BeaconAnimations.StandardEasing}" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Control.motion-overlay[IsVisible=false]">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="RenderTransform" Value="translateY(8px)" />
+  </Style>
+
+  <Style Selector="Control.motion-reveal">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity"
+                          Duration="{x:Static animations:BeaconAnimations.OverlayDuration}"
+                          Easing="{x:Static animations:BeaconAnimations.StandardEasing}" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Control.motion-reveal[IsVisible=false]">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+
+  <Style Selector="Button.motion-press">
+    <Setter Property="RenderTransform" Value="scale(1)" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform"
+                                       Duration="{x:Static animations:BeaconAnimations.PressDuration}"
+                                       Easing="{x:Static animations:BeaconAnimations.StandardEasing}" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.motion-press:pressed">
+    <Setter Property="RenderTransform" Value="scale(0.97)" />
+  </Style>
+
+  <Style Selector="Button.motion-press:disabled">
+    <Setter Property="RenderTransform" Value="scale(1)" />
+  </Style>
+
+  <Style Selector="ScrollViewer">
+    <Setter Property="animations:SmoothScroll.Enabled" Value="True" />
+  </Style>
+</Styles>

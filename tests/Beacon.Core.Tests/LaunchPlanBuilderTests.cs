@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using Beacon.Core.Auth;
 using Beacon.Core.Configuration;
 using Beacon.Core.GameFolders;
@@ -125,6 +126,57 @@ public sealed class LaunchPlanBuilderTests
         Assert.Contains(plan.MissingFiles, file => file.Kind == "类路径库");
         Assert.Contains(plan.MissingFiles, file => file.Kind == "资源索引");
         Assert.NotEmpty(plan.Warnings);
+    }
+
+    [Fact]
+    public void Build_points_game_assets_to_virtual_directory_for_legacy_versions()
+    {
+        using var temp = new TempDirectory();
+        var fixture = CreateFixture(temp);
+
+        var versionJsonPath = Path.Combine(
+            fixture.GameRoot,
+            "versions",
+            VersionName,
+            VersionName + ".json");
+        var json = JsonNode.Parse(
+            File.ReadAllText(versionJsonPath),
+            documentOptions: new System.Text.Json.JsonDocumentOptions
+            {
+                AllowTrailingCommas = true,
+                CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+            })!.AsObject();
+        json.Remove("arguments");
+        json["minecraftArguments"] =
+            "--username ${auth_player_name} --gameDir ${game_directory} " +
+            "--assetsDir ${game_assets}";
+        File.WriteAllText(versionJsonPath, json.ToJsonString(), new UTF8Encoding(false));
+
+        var indexPath = Path.Combine(fixture.GameRoot, "assets", "indexes", "17.json");
+        File.WriteAllText(
+            indexPath,
+            """
+            {
+              "virtual": true,
+              "objects": {
+                "lang/en_US.lang": {
+                  "hash": "0000000000000000000000000000000000000000",
+                  "size": 1
+                }
+              }
+            }
+            """,
+            new UTF8Encoding(false));
+
+        var folder = fixture.Folders.FindFolder(GameFolder.CurrentId)!;
+        var summary = Assert.Single(fixture.Scanner.Scan(folder).Versions);
+        var plan = fixture.Builder.Build(folder, summary, null, Javas(temp));
+
+        Assert.NotNull(plan.LegacyAssets);
+        var expected = Path.Combine(fixture.GameRoot, "assets", "virtual", "17");
+        Assert.Equal(expected, plan.LegacyAssets.VirtualDirectory);
+        Assert.Contains("--assetsDir", plan.GameArguments);
+        Assert.Contains(expected, plan.GameArguments);
     }
 
     [Fact]
@@ -274,7 +326,9 @@ public sealed class LaunchPlanBuilderTests
         CreateFile(versionDirectory, VersionName + ".jar");
         CreateFile(gameRoot, "libraries/example/lib/1.0/lib-1.0.jar");
         CreateFile(gameRoot, "libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar");
-        CreateFile(gameRoot, "assets/indexes/17.json");
+        var indexPath = Path.Combine(gameRoot, "assets", "indexes", "17.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
+        File.WriteAllText(indexPath, """{"objects":{}}""", new UTF8Encoding(false));
         CreateFile(gameRoot, "assets/log_configs/client-1.12.xml");
         CreateFile(gameRoot, "versions/" + VersionName + "/mods/example.jar");
 

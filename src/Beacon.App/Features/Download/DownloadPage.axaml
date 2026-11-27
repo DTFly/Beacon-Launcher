@@ -1,0 +1,696 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Beacon.App.Features.Download"
+             xmlns:controls="using:Beacon.App.Controls"
+             x:Class="Beacon.App.Features.Download.DownloadPage"
+             x:DataType="vm:DownloadPageViewModel"
+             AutomationProperties.AutomationId="PageDownload">
+  <UserControl.Resources>
+    <ControlTheme x:Key="DownloadNavTheme" TargetType="Button">
+      <Setter Property="Height" Value="40" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="PART_Root"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{StaticResource InnerCornerRadius}"
+                  ClipToBounds="True">
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Background="Transparent"
+                              BorderBrush="Transparent"
+                              Margin="{TemplateBinding Padding}"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="DownloadDetailButtonTheme" TargetType="Button">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="PART_Root"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{StaticResource InnerCornerRadius}"
+                  ClipToBounds="True">
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Background="Transparent"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Margin="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <ControlTheme.Children>
+        <Style Selector="^:pointerover /template/ Border#PART_Root">
+          <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+        </Style>
+        <Style Selector="^:pointerover">
+          <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="^:pressed /template/ Border#PART_Root">
+          <Setter Property="Background" Value="{DynamicResource SecondaryButtonPressedBrush}" />
+        </Style>
+        <Style Selector="^:disabled">
+          <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+          <Setter Property="Opacity" Value="0.55" />
+        </Style>
+      </ControlTheme.Children>
+    </ControlTheme>
+
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="TextBox.resource-search">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+
+    <Style Selector="TextBox.resource-search /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="TextBox.resource-search:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBox.resource-search:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <Style Selector="ComboBox.vanilla-filter">
+      <Setter Property="Width" Value="104" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Padding" Value="8,0,4,0" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="ComboBox.vanilla-filter /template/ Border#Background">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ComboBox.vanilla-filter:pointerover /template/ Border#Background">
+      <Setter Property="Background" Value="{DynamicResource ControlHoverBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ComboBox.vanilla-filter:pressed /template/ Border#Background">
+      <Setter Property="Background" Value="{DynamicResource ControlPressedBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ComboBox.vanilla-filter:focus-visible /template/ Border#HighlightBackground">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ComboBox.vanilla-filter /template/ Border#PopupBorder">
+      <Setter Property="Background" Value="{DynamicResource PanelGlassBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource OuterCornerRadius}" />
+      <Setter Property="BoxShadow" Value="0 8 24 0 #40000000" />
+      <Setter Property="Padding" Value="3" />
+    </Style>
+
+    <Style Selector="Button.download-nav TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+    <Style Selector="Button.download-nav:pointerover TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.download-nav.active TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.download-nav.active:pointerover TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid Background="Transparent"
+        KeyboardNavigation.TabNavigation="None"
+        RowDefinitions="Auto,*">
+    <!-- 二级导航固定在顶部。 -->
+    <Border Grid.Row="0"
+            Margin="0,0,72,12"
+            Classes="panel">
+      <Grid x:Name="CategoryBarHost">
+        <Canvas IsHitTestVisible="False">
+          <Border x:Name="CategorySelectionHighlight"
+                  Width="0"
+                  Height="40"
+                  Canvas.Left="0"
+                  Canvas.Top="0"
+                  CornerRadius="{StaticResource InnerCornerRadius}"
+                  Background="{DynamicResource AccentSoftBrush}"
+                  BorderBrush="{DynamicResource AccentBorderBrush}"
+                  BorderThickness="1"
+                  Opacity="0" />
+        </Canvas>
+        <ScrollViewer Height="44"
+                      Focusable="False"
+                      Classes="window-drag-block"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Disabled"
+                      HorizontalContentAlignment="Left"
+                      VerticalContentAlignment="Center">
+          <ItemsControl x:Name="CategoryNav"
+                        ItemsSource="{Binding Categories}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal"
+                          Margin="4,0"
+                          Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DownloadCategoryViewModel">
+              <Button Theme="{StaticResource DownloadNavTheme}"
+                      Classes="download-nav"
+                      Classes.active="{Binding IsActive}"
+                      Command="{Binding SelectCommand}"
+                      AutomationProperties.Name="{Binding Name}">
+                <TextBlock Text="{Binding Name}"
+                           Classes="motion-foreground"
+                           FontSize="12"
+                           VerticalAlignment="Center" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <Panel x:Name="CategoryPageHost"
+           Grid.Row="1"
+           ClipToBounds="True">
+      <Grid x:Name="CategoryPageLive"
+            RowDefinitions="*">
+    <controls:DetailSplitPanel x:Name="DownloadSplit"
+                               IsDetailsOpen="{Binding IsRightPaneVisible}"
+                               DetailsRatio="1"
+                               Gap="0">
+      <Grid RowDefinitions="Auto,*"
+            ColumnDefinitions="*"
+            ClipToBounds="True">
+    <Grid Margin="0,0,0,10"
+          ColumnDefinitions="*">
+      <Border Grid.Column="0"
+              Classes="panel window-drag-block"
+              ClipToBounds="True">
+        <controls:FixedWidthPanel FullWidth="{Binding #DownloadSplit.Bounds.Width}" Inset="2">
+        <Grid RowDefinitions="44,Auto">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,9,*,Auto" Margin="11,0,5,0">
+          <Path Width="16"
+                Height="16"
+                Classes="icon"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Stroke="{DynamicResource MutedTextBrush}"
+                Data="{StaticResource IconSearch}" />
+
+          <TextBox Grid.Column="2"
+                   Height="32"
+                   VerticalAlignment="Center"
+                   Classes="resource-search"
+                   Text="{Binding SearchText}"
+                   PlaceholderText="{Binding SearchPlaceholder}"
+                   PlaceholderForeground="{DynamicResource MutedTextBrush}"
+                   AutomationProperties.Name="搜索资源"
+                   AutomationProperties.AutomationId="ResourceSearchBox" />
+
+          <StackPanel Grid.Column="3"
+                      Orientation="Horizontal"
+                      Spacing="8"
+                      VerticalAlignment="Center">
+            <Button Width="26"
+                    Height="26"
+                    IsVisible="{Binding HasSearchText}"
+                    Theme="{StaticResource PanelIconButtonTheme}"
+                    Command="{Binding ClearSearchCommand}"
+                    AutomationProperties.Name="清除搜索"
+                    AutomationProperties.AutomationId="ResourceSearchClear">
+              <Path Width="10"
+                    Height="10"
+                    Classes="icon"
+                    Stroke="{DynamicResource SecondaryTextBrush}"
+                    StrokeThickness="1.4"
+                    Data="{StaticResource IconClose}" />
+            </Button>
+
+            <ComboBox IsVisible="{Binding IsVanillaCategoryActive}"
+                      Classes="vanilla-filter"
+                      ItemsSource="{Binding VanillaFilters}"
+                      SelectedIndex="1"
+                      SelectedItem="{Binding SelectedVanillaFilter}"
+                      AutomationProperties.Name="原版版本类型筛选"
+                      AutomationProperties.AutomationId="VanillaVersionFilter">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:VanillaVersionFilterOption">
+                  <TextBlock Text="{Binding Name}"
+                             FontSize="11"
+                             Foreground="{DynamicResource PrimaryTextBrush}"
+                             HorizontalAlignment="Center" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </Grid>
+
+        <!-- 分页放在检索框下方，用分隔线与检索输入区分；原版分类不显示。 -->
+        <Border Grid.Row="1"
+                IsVisible="{Binding IsPagerVisible}"
+                BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                BorderThickness="0,1,0,0">
+          <controls:PaginationBar PageText="{Binding PageText}"
+                                  CanGoPrevious="{Binding CanGoPrevious}"
+                                  CanGoNext="{Binding CanGoNext}"
+                                  PreviousCommand="{Binding PreviousPageCommand}"
+                                  NextCommand="{Binding NextPageCommand}" />
+        </Border>
+        </Grid>
+        </controls:FixedWidthPanel>
+      </Border>
+    </Grid>
+
+      <!-- 列表和搜索栏同属底层内容，详情全宽覆盖。 -->
+      <Border Grid.Row="1"
+              Classes="panel"
+              AutomationProperties.AutomationId="DownloadListPane"
+              ClipToBounds="True">
+        <controls:FixedWidthPanel FullWidth="{Binding #DownloadSplit.Bounds.Width}" Inset="2">
+        <Grid x:Name="ListHost"
+              ClipToBounds="True">
+        <Grid ClipToBounds="True">
+        <Canvas IsHitTestVisible="False"
+                IsVisible="{Binding HasVisibleItems}">
+          <Border x:Name="ListSelectionHighlight"
+                  Width="0"
+                  Height="64"
+                  Canvas.Left="4"
+                  Canvas.Top="0"
+                  CornerRadius="{StaticResource InnerCornerRadius}"
+                  Background="{DynamicResource AccentSoftBrush}"
+                  Opacity="0" />
+        </Canvas>
+        <ListBox x:Name="ResourceList"
+                 Focusable="False"
+                 Classes="window-drag-block"
+                 IsVisible="{Binding HasVisibleItems}"
+                 ItemsSource="{Binding VisibleItems}"
+                 ItemContainerTheme="{StaticResource BeaconListBoxItemTheme}"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 CornerRadius="0"
+                 Padding="4"
+                 SelectionMode="Single"
+                 KeyboardNavigation.TabNavigation="None"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:DownloadItemViewModel">
+                <Button Theme="{StaticResource DownloadRowButtonTheme}"
+                        Classes.selected="{Binding IsSelected}"
+                        Command="{Binding SelectCommand}"
+                        AutomationProperties.Name="{Binding Title}"
+                        AutomationProperties.AutomationId="DownloadListItem">
+                  <Grid ColumnDefinitions="Auto,12,*,Auto" Margin="12,0">
+                    <Border Width="40"
+                            Height="40"
+                            VerticalAlignment="Center"
+                            CornerRadius="{StaticResource InnerCornerRadius}"
+                            ClipToBounds="True">
+                      <Grid>
+                        <Image Width="40"
+                               Height="40"
+                               Stretch="Uniform"
+                               Source="{Binding Thumbnail}"
+                               IsVisible="{Binding ShowThumbnail}" />
+                        <controls:AnimatedIconView Width="40"
+                                                   Height="40"
+                                                   IsPlaying="{Binding IsAnimationPlaying}"
+                                                   Source="{Binding AnimatedIcon}"
+                                                   IsVisible="{Binding HasAnimatedIcon}" />
+                        <Border Width="40"
+                                Height="40"
+                                Background="{DynamicResource AvatarBackgroundBrush}"
+                                BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource InnerCornerRadius}"
+                                IsVisible="{Binding ShowPlaceholder}">
+                          <Path Width="22"
+                                Height="22"
+                                Classes="icon"
+                                Stroke="{DynamicResource SecondaryTextBrush}"
+                                StrokeThickness="1.3"
+                                Data="{StaticResource IconCube}" />
+                        </Border>
+                      </Grid>
+                    </Border>
+
+                    <StackPanel Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                      <TextBlock Text="{Binding Title}"
+                                 FontSize="12"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource PrimaryTextBrush}"
+                                 TextWrapping="NoWrap"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Subtitle}"
+                                 FontSize="10"
+                                 Foreground="{DynamicResource SecondaryTextBrush}"
+                                 TextWrapping="NoWrap"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Column="3"
+                               Text="{Binding StatusText}"
+                               IsVisible="{Binding HasStatus}"
+                               Classes="status"
+                               Classes.accent="{Binding IsDownloading}"
+                               Margin="12,0,0,0"
+                               FontSize="10"
+                               VerticalAlignment="Center" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel IsVisible="{Binding IsVanillaSearchNoResults}"
+                    Classes="motion-reveal"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8">
+          <TextBlock Text="没有找到匹配的原版版本。"
+                     FontSize="11"
+                     Foreground="{DynamicResource SecondaryTextBrush}" />
+          <TextBlock Text="可以尝试其他版本号、日期或版本类型。"
+                     FontSize="10"
+                     Foreground="{DynamicResource MutedTextBrush}" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsSearchNoResults}"
+                    Classes="motion-reveal"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8">
+          <TextBlock Text="没有找到匹配的资源。"
+                     FontSize="11"
+                     Foreground="{DynamicResource SecondaryTextBrush}" />
+          <TextBlock Text="可以尝试其他关键词。"
+                     FontSize="10"
+                     Foreground="{DynamicResource MutedTextBrush}" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding ActiveCategory.IsWaiting}"
+                    Classes="motion-reveal"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="12"
+                    AutomationProperties.Name="正在加载"
+                    AutomationProperties.AutomationId="DownloadLoading">
+          <controls:HexagonLoader Width="40"
+                              Height="40"
+                              HorizontalAlignment="Center"
+                              IsVisible="{Binding ActiveCategory.IsWaiting}"
+                              Stroke="{DynamicResource AccentBrush}"
+                              StrokeThicknessRatio="0.08" />
+          <TextBlock Text="正在加载…"
+                     FontSize="11"
+                     Foreground="{DynamicResource SecondaryTextBrush}" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsEmptyStateVisible}"
+                    Classes="motion-reveal"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8">
+          <TextBlock Text="这个分类暂时没有内容。"
+                     FontSize="11"
+                     Foreground="{DynamicResource SecondaryTextBrush}" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding ActiveCategory.IsFailed}"
+                    Classes="motion-reveal"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="10"
+                    MaxWidth="420">
+          <TextBlock Text="{Binding ActiveCategory.ErrorMessage}"
+                     FontSize="10"
+                     Foreground="{DynamicResource ErrorTextBrush}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center"
+                     HorizontalAlignment="Center" />
+          <Button Theme="{StaticResource CompactSecondaryButtonTheme}"
+                  Content="重试"
+                  Command="{Binding RetrySearchCommand}"
+                  HorizontalAlignment="Center"
+                  AutomationProperties.Name="重试加载">
+          </Button>
+        </StackPanel>
+        </Grid>
+        </Grid>
+        </controls:FixedWidthPanel>
+      </Border>
+      </Grid>
+
+      <!-- 详情：全宽覆盖搜索栏和列表。 -->
+      <Border Classes="panel window-drag-block"
+              AutomationProperties.AutomationId="DownloadDetailPane"
+              ClipToBounds="True">
+        <controls:FixedWidthPanel FullWidth="{Binding #DownloadSplit.Bounds.Width}" Inset="2">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="16,14">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,10,Auto,16,*">
+            <Button Grid.Column="0"
+                    Width="28"
+                    Height="28"
+                    VerticalAlignment="Top"
+                    Theme="{StaticResource PanelIconButtonTheme}"
+                    Click="OnCloseDetailClick"
+                    AutomationProperties.Name="返回列表"
+                    AutomationProperties.AutomationId="DetailBackButton">
+              <Path Width="14"
+                    Height="14"
+                    Classes="icon"
+                    Stroke="{DynamicResource PrimaryTextBrush}"
+                    StrokeThickness="1.6"
+                    Data="{StaticResource IconBack}" />
+            </Button>
+            <Border Grid.Column="2"
+                    Width="64"
+                    Height="64"
+                    VerticalAlignment="Top"
+                    CornerRadius="{StaticResource InnerCornerRadius}"
+                    ClipToBounds="True">
+              <Grid>
+                <Image Width="64"
+                       Height="64"
+                       Stretch="Uniform"
+                       Source="{Binding ActiveCategory.SelectedItem.Thumbnail}"
+                       IsVisible="{Binding ActiveCategory.SelectedItem.ShowThumbnail}" />
+                <controls:AnimatedIconView Width="64"
+                                           Height="64"
+                                           IsPlaying="{Binding ActiveCategory.SelectedItem.IsAnimationPlaying}"
+                                           Source="{Binding ActiveCategory.SelectedItem.AnimatedIcon}"
+                                           IsVisible="{Binding ActiveCategory.SelectedItem.HasAnimatedIcon}" />
+                <Border Width="64"
+                        Height="64"
+                        Background="{DynamicResource AvatarBackgroundBrush}"
+                        BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource InnerCornerRadius}"
+                        IsVisible="{Binding ActiveCategory.SelectedItem.ShowPlaceholder}">
+                  <Path Width="30"
+                        Height="30"
+                        Classes="icon"
+                        Stroke="{DynamicResource SecondaryTextBrush}"
+                        StrokeThickness="1.3"
+                        Data="{StaticResource IconCube}" />
+                </Border>
+              </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="4"
+                        VerticalAlignment="Center"
+                        Spacing="2">
+              <TextBlock Text="{Binding ActiveCategory.SelectedItem.Title}"
+                         FontSize="18"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource PrimaryTextBrush}"
+                         MaxLines="3"
+                         TextWrapping="Wrap"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding ActiveCategory.SelectedItem.SourceText}"
+                         FontSize="11"
+                         Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
+
+          </Grid>
+
+          <StackPanel Grid.Row="1"
+                      Spacing="6"
+                      Margin="0,12,0,0"
+                      IsVisible="{Binding ActiveCategory.SelectedItem.ShowDetailActions}">
+            <WrapPanel ItemSpacing="8" LineSpacing="6">
+              <Button Theme="{StaticResource DownloadDetailButtonTheme}"
+                      Content="{Binding ActiveCategory.SelectedItem.ProjectLinkText}"
+                      IsVisible="{Binding ActiveCategory.SelectedItem.HasProjectUrl}"
+                      Click="OnOpenProjectClick"
+                      AutomationProperties.AutomationId="DetailOpenProjectButton" />
+              <Button Theme="{StaticResource DownloadDetailButtonTheme}"
+                      Content="MC百科 搜索"
+                      IsVisible="{Binding ActiveCategory.SelectedItem.SupportsMcmod}"
+                      Click="OnOpenMcmodClick"
+                      AutomationProperties.AutomationId="DetailOpenMcmodButton" />
+              <Button Theme="{StaticResource DownloadDetailButtonTheme}"
+                      Content="{Binding ActiveCategory.SelectedItem.TranslationToggleText}"
+                      IsVisible="{Binding ActiveCategory.SelectedItem.ShowTranslationToggle}"
+                      IsEnabled="{Binding ActiveCategory.SelectedItem.CanClickTranslationToggle}"
+                      Click="OnToggleDescriptionClick"
+                      AutomationProperties.AutomationId="DetailToggleDescriptionButton" />
+              <Button Theme="{StaticResource DownloadDetailButtonTheme}"
+                      Content="复制名称"
+                      Click="OnCopyNameClick"
+                      AutomationProperties.AutomationId="DetailCopyNameButton" />
+            </WrapPanel>
+            <TextBlock Text="{Binding ActiveCategory.SelectedItem.TranslationStatusText}"
+                       IsVisible="{Binding ActiveCategory.SelectedItem.ShowTranslationStatus}"
+                       FontSize="10"
+                       Foreground="{DynamicResource MutedTextBrush}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+
+          <ScrollViewer x:Name="DetailScroll"
+                        Grid.Row="2"
+                        Margin="0,12"
+                        Classes="panel-scroll">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="5"
+                          IsVisible="{Binding ActiveCategory.SelectedItem.ShowOriginalDescription}">
+                <TextBlock Text="原文"
+                           FontSize="10"
+                           Foreground="{DynamicResource MutedTextBrush}" />
+                <TextBlock Text="{Binding ActiveCategory.SelectedItem.Description}"
+                           FontSize="11"
+                           LineHeight="18"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+
+              <TextBlock Text="{Binding ActiveCategory.SelectedItem.Description}"
+                         IsVisible="{Binding ActiveCategory.SelectedItem.IsPlainDescription}"
+                         FontSize="12"
+                         LineHeight="19"
+                         Foreground="{DynamicResource PrimaryTextBrush}"
+                         TextWrapping="Wrap" />
+
+              <StackPanel Spacing="5"
+                          IsVisible="{Binding ActiveCategory.SelectedItem.ShowTranslatedDescription}">
+                <TextBlock Text="译文"
+                           FontSize="10"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentBrush}" />
+                <TextBlock Text="{Binding ActiveCategory.SelectedItem.TranslatedDescription}"
+                           FontSize="12"
+                           LineHeight="19"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <StackPanel Grid.Row="3" Spacing="8">
+            <ScrollViewer MaxHeight="96"
+                          Classes="panel-scroll">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding ActiveCategory.SelectedItem.DetailError}"
+                           IsVisible="{Binding ActiveCategory.SelectedItem.HasDetailError}"
+                           FontSize="10"
+                           Foreground="{DynamicResource ErrorTextBrush}"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ActiveCategory.SelectedItem.InstallError}"
+                           IsVisible="{Binding ActiveCategory.SelectedItem.HasInstallError}"
+                           FontSize="10"
+                           Foreground="{DynamicResource ErrorTextBrush}"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ActiveCategory.SelectedItem.TargetHint}"
+                           IsVisible="{Binding ActiveCategory.SelectedItem.HasTargetHint}"
+                           FontSize="10"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </ScrollViewer>
+
+            <Button Width="140"
+                    Height="40"
+                    Classes="motion-press"
+                    HorizontalAlignment="Right"
+                    Theme="{StaticResource PrimaryActionButtonTheme}"
+                    Classes.downloading="{Binding ActiveCategory.SelectedItem.IsDownloading}"
+                    Command="{Binding ActiveCategory.SelectedItem.InstallCommand}"
+                    AutomationProperties.Name="下载"
+                    AutomationProperties.AutomationId="DownloadInstallButton">
+              <TextBlock Text="{Binding ActiveCategory.SelectedItem.ActionText}"
+                         FontSize="12"
+                         FontWeight="Bold" />
+            </Button>
+          </StackPanel>
+        </Grid>
+        </controls:FixedWidthPanel>
+      </Border>
+    </controls:DetailSplitPanel>
+      </Grid>
+
+      <Image x:Name="CategoryPageSnapshot"
+             IsVisible="False"
+             IsHitTestVisible="False"
+             Stretch="Fill" />
+    </Panel>
+  </Grid>
+</UserControl>

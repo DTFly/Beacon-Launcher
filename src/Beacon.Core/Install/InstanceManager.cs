@@ -1,6 +1,5 @@
 using Beacon.Core.Utilities;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beacon.Core.Configuration;
@@ -15,13 +14,6 @@ namespace Beacon.Core.Install;
 /// </summary>
 public sealed class InstanceManager
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly VersionScanner _scanner;
     private readonly IsolationStore _isolation;
@@ -305,20 +297,8 @@ public sealed class InstanceManager
         }
     }
 
-    private static void WriteJson(string path, JsonObject json)
-    {
-        var temp = path + ".beacon-" + Guid.NewGuid().ToString("N")[..8] + ".tmp";
-        try
-        {
-            File.WriteAllText(temp, json.ToJsonString(JsonOptions), Utf8NoBom);
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp))
-                File.Delete(temp);
-        }
-    }
+    private static void WriteJson(string path, JsonObject json) =>
+        AtomicFile.WriteAllText(path, json.ToJsonString(JsonDefaults.Indented));
 
     private static void CopyDirectory(string source, string target)
     {

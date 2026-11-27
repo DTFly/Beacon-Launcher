@@ -1,4 +1,5 @@
 using Beacon.Core.Auth;
+using Beacon.Core.Files;
 using Beacon.Core.Java;
 using Beacon.Core.Versions;
 
@@ -42,4 +43,5 @@ public sealed record LaunchPlan(
     IReadOnlyList<ClasspathEntry> NativeJars,
     IReadOnlyList<MissingFile> MissingFiles,
     IReadOnlyList<string> Warnings,
-    string CommandPreview);
+    string CommandPreview,
+    LegacyAssetLayout? LegacyAssets = null);

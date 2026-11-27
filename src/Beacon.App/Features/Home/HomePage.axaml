@@ -1,0 +1,581 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Beacon.App.Features.Home"
+             xmlns:controls="using:Beacon.App.Controls"
+             xmlns:labs="using:Avalonia.Labs.AnimatedImage"
+             x:Class="Beacon.App.Features.Home.HomePage"
+             x:DataType="vm:HomePageViewModel"
+             AutomationProperties.AutomationId="PageHome">
+  <UserControl.Resources>
+    <ControlTheme x:Key="AccountCardTheme" TargetType="Button">
+      <Setter Property="Width" Value="280" />
+      <Setter Property="Height" Value="72" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="PART_Root"
+                  Classes="motion-background"
+                  Background="Transparent"
+                  BorderBrush="Transparent"
+                  BorderThickness="0"
+                  CornerRadius="{StaticResource InnerCornerRadius}"
+                  ClipToBounds="True">
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Background="Transparent"
+                              BorderBrush="Transparent"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <ControlTheme.Children>
+        <Style Selector="^:pointerover /template/ Border#PART_Root">
+          <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+        </Style>
+        <Style Selector="^:pressed /template/ Border#PART_Root">
+          <Setter Property="Background" Value="{DynamicResource CardHoverBrush}" />
+        </Style>
+      </ControlTheme.Children>
+    </ControlTheme>
+
+    <ControlTheme x:Key="CircleCloseGameButtonTheme" TargetType="Button">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource GameCloseButtonBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="Transparent">
+            <Ellipse Width="40"
+                     Height="40"
+                     Classes="motion-fill"
+                     Fill="{DynamicResource GameCloseButtonBrush}"
+                     Stroke="{DynamicResource SurfaceBorderBrush}"
+                     StrokeThickness="1" />
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Background="Transparent"
+                              BorderBrush="Transparent"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+      <ControlTheme.Children>
+        <Style Selector="^:pointerover /template/ Ellipse">
+          <Setter Property="Fill" Value="{DynamicResource GameCloseButtonHoverBrush}" />
+        </Style>
+        <Style Selector="^:pressed /template/ Ellipse">
+          <Setter Property="Fill" Value="{DynamicResource GameCloseButtonPressedBrush}" />
+        </Style>
+      </ControlTheme.Children>
+    </ControlTheme>
+
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="TextBox.account-input">
+      <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource InnerCornerRadius}" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="MinHeight" Value="36" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid Background="Transparent"
+        KeyboardNavigation.TabNavigation="None"
+        RowDefinitions="*,Auto"
+        ColumnDefinitions="Auto,Auto,*,Auto">
+    <!-- 底部操作卡片：账号、实例、启动按钮同处一张卡片。 -->
+    <Border Grid.Row="1"
+            Grid.ColumnSpan="4"
+            Classes="panel"
+            Padding="12">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+    <!-- 账号卡片：底部操作卡片内的账号入口。 -->
+    <Button Grid.Column="0"
+            Classes="motion-press"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            Theme="{StaticResource AccountCardTheme}"
+            Command="{Binding ToggleAccountPanelCommand}"
+            AutomationProperties.Name="账号"
+            AutomationProperties.AutomationId="HomeAccountCard">
+      <Grid>
+        <Grid IsVisible="{Binding ShowAccountContent}"
+              ColumnDefinitions="Auto,12,*,Auto"
+              Margin="14,0">
+          <Border Width="40"
+                  Height="40"
+                  Background="{DynamicResource AvatarBackgroundBrush}"
+                  BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{StaticResource InnerCornerRadius}">
+            <TextBlock Text="{Binding AccountInitial}"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource PrimaryTextBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+          </Border>
+
+          <StackPanel Grid.Column="2"
+                      VerticalAlignment="Center"
+                      Spacing="2">
+            <TextBlock Text="{Binding AccountName}"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource PrimaryTextBrush}"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding AccountTypeLabel}"
+                       FontSize="10"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+          </StackPanel>
+
+          <Path Grid.Column="3"
+                Width="16"
+                Height="16"
+                Classes="icon"
+                Stroke="{DynamicResource SecondaryTextBrush}"
+                VerticalAlignment="Center"
+                Data="{StaticResource IconChevronDown}" />
+        </Grid>
+
+        <StackPanel IsVisible="{Binding ShowAddAccountPrompt}"
+                    Orientation="Horizontal"
+                    Spacing="10"
+                    Margin="16,0"
+                    VerticalAlignment="Center">
+          <Path Width="18"
+                Height="18"
+                Classes="icon"
+                Stroke="{DynamicResource AccentBrush}"
+                Data="{StaticResource IconPlus}" />
+          <TextBlock Text="添加账号"
+                     FontSize="12"
+                     FontWeight="Bold"
+                     Foreground="{DynamicResource PrimaryTextBrush}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding ShowAccountLoading}"
+                    Orientation="Horizontal"
+                    Spacing="10"
+                    Margin="16,0"
+                    VerticalAlignment="Center">
+          <controls:HexagonLoader Width="18"
+                              Height="18"
+                              IsVisible="{Binding ShowAccountLoading}"
+                              Stroke="{DynamicResource AccentBrush}"
+                              StrokeThicknessRatio="0.12" />
+          <TextBlock Text="{Binding AccountLoadingText}"
+                     FontSize="10"
+                     Foreground="{DynamicResource SecondaryTextBrush}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+      </Grid>
+    </Button>
+
+    <!-- 底部操作卡片：当前实例。 -->
+    <Border Grid.Column="1"
+            Height="40"
+            Margin="12,0,0,0"
+            Padding="12,0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center">
+      <StackPanel Orientation="Horizontal"
+                  Spacing="8"
+                  VerticalAlignment="Center">
+        <Path Width="16"
+              Height="16"
+              Classes="icon"
+              Stroke="{DynamicResource SecondaryTextBrush}"
+              StrokeThickness="1.3"
+              VerticalAlignment="Center"
+              Data="{StaticResource IconCube}" />
+
+        <TextBlock Text="{Binding InstanceName}"
+                   IsVisible="{Binding HasInstance}"
+                   FontSize="12"
+                   Foreground="{DynamicResource PrimaryTextBrush}"
+                   TextTrimming="CharacterEllipsis"
+                   MaxWidth="300"
+                   VerticalAlignment="Center" />
+        <TextBlock Text="未选择实例"
+                   IsVisible="{Binding !HasInstance}"
+                   FontSize="12"
+                   Foreground="{DynamicResource MutedTextBrush}"
+                   VerticalAlignment="Center" />
+
+        <Button Theme="{StaticResource TextButtonTheme}"
+                Content="切换"
+                IsVisible="{Binding HasInstances}"
+                Command="{Binding ToggleInstancePanelCommand}"
+                AutomationProperties.Name="切换实例"
+                AutomationProperties.AutomationId="HomeInstanceSwitch" />
+      </StackPanel>
+    </Border>
+
+    <!-- 底部操作卡片右侧：启动状态与主按钮。 -->
+    <StackPanel Grid.Column="3"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Spacing="6">
+      <TextBlock Text="{Binding ErrorMessage}"
+                 IsVisible="{Binding HasError}"
+                 MaxWidth="350"
+                 FontSize="10"
+                 Foreground="{DynamicResource ErrorTextBrush}"
+                 TextWrapping="NoWrap"
+                 TextTrimming="CharacterEllipsis"
+                 TextAlignment="Right"
+                 HorizontalAlignment="Right" />
+
+      <StackPanel Orientation="Horizontal"
+                  Spacing="12"
+                  HorizontalAlignment="Right">
+        <TextBlock Text="{Binding LaunchHint}"
+                   IsVisible="{Binding HasLaunchHint}"
+                   FontSize="10"
+                   Foreground="{DynamicResource SecondaryTextBrush}"
+                   VerticalAlignment="Center" />
+
+        <Button Theme="{StaticResource CircleCloseGameButtonTheme}"
+                IsVisible="{Binding ShowCloseGameButton}"
+                Command="{Binding CloseGameCommand}"
+                AutomationProperties.Name="关闭游戏"
+                AutomationProperties.AutomationId="HomeGameCloseButton">
+          <Path Width="14"
+                Height="14"
+                Classes="icon"
+                Stroke="{DynamicResource PrimaryTextBrush}"
+                Data="{StaticResource IconClose}" />
+        </Button>
+
+        <Button Width="200"
+                Height="48"
+                Classes="motion-press"
+                Theme="{StaticResource PrimaryActionButtonTheme}"
+                Classes.launching="{Binding IsLaunching}"
+                Command="{Binding StartGameCommand}"
+                AutomationProperties.Name="开始游戏"
+                AutomationProperties.AutomationId="HomeStartButton">
+          <StackPanel Orientation="Horizontal"
+                      Spacing="8"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center">
+            <controls:HexagonLoader Width="16"
+                                Height="16"
+                                IsVisible="{Binding ShowLaunchLoading}"
+                                Stroke="{DynamicResource AccentBrush}"
+                                StrokeThicknessRatio="0.12" />
+            <TextBlock Text="{Binding LaunchButtonText}"
+                       FontSize="14"
+                       FontWeight="Bold" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- 账号选择：主内容区内的覆盖层，不打开子窗口。 -->
+    <Border Grid.RowSpan="2"
+            Grid.ColumnSpan="4"
+            IsVisible="{Binding IsAccountPanelOpen}"
+            Width="320"
+            MaxHeight="470"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"
+            Margin="12,0,0,110"
+            Classes="panel window-drag-block motion-overlay"
+            ZIndex="20"
+            AutomationProperties.AutomationId="HomeAccountPanel">
+      <ScrollViewer Classes="panel-scroll">
+        <StackPanel>
+          <Grid Margin="14,10,10,8" ColumnDefinitions="*,Auto">
+            <TextBlock Text="账号"
+                       FontSize="10"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Theme="{StaticResource PanelIconButtonTheme}"
+                    Command="{Binding CloseAccountPanelCommand}"
+                    AutomationProperties.Name="关闭账号列表">
+              <Path Width="10"
+                    Height="10"
+                    Classes="icon"
+                    Stroke="{DynamicResource PrimaryTextBrush}"
+                    StrokeThickness="1.4"
+                    Data="{StaticResource IconClose}" />
+            </Button>
+          </Grid>
+
+          <Border Height="1" Background="{DynamicResource DividerBrush}" />
+
+          <StackPanel IsVisible="{Binding ShowAccountList}">
+            <ItemsControl ItemsSource="{Binding Accounts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AccountItem">
+                  <Button Theme="{StaticResource RowButtonTheme}"
+                          Classes.selected="{Binding IsSelected}"
+                          Command="{Binding SelectCommand}"
+                          AutomationProperties.Name="{Binding Name}">
+                    <Grid ColumnDefinitions="Auto,10,*,Auto" Margin="14,0">
+                      <Border Width="32"
+                              Height="32"
+                              Background="{DynamicResource AvatarBackgroundBrush}"
+                              BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                              BorderThickness="1"
+                              CornerRadius="{StaticResource InnerCornerRadius}"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Initial}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                      </Border>
+
+                      <StackPanel Grid.Column="2"
+                                  VerticalAlignment="Center"
+                                  Spacing="1">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding TypeLabel}"
+                                   FontSize="10"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                      </StackPanel>
+
+                      <Path Grid.Column="3"
+                            IsVisible="{Binding IsSelected}"
+                            Width="12"
+                            Height="12"
+                            Classes="icon"
+                            Stroke="{DynamicResource AccentBrush}"
+                            StrokeThickness="1.8"
+                            VerticalAlignment="Center"
+                            Data="{StaticResource IconCheck}" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="还没有账号"
+                       IsVisible="{Binding !HasAccounts}"
+                       Margin="14,10"
+                       FontSize="10"
+                       Foreground="{DynamicResource MutedTextBrush}" />
+
+            <Border Height="1"
+                    Margin="0,4"
+                    Background="{DynamicResource DividerBrush}" />
+
+            <Button Theme="{StaticResource TextButtonTheme}"
+                    Classes="accent"
+                    Margin="14,2,14,6"
+                    HorizontalAlignment="Left"
+                    FontSize="11"
+                    Command="{Binding ShowAddAccountFormCommand}"
+                    AutomationProperties.Name="添加账号"
+                    AutomationProperties.AutomationId="HomeShowAddAccount">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Width="14"
+                      Height="14"
+                      Classes="icon"
+                      Stroke="{DynamicResource AccentBrush}"
+                      Data="{StaticResource IconPlus}" />
+                <TextBlock Text="添加账号" FontSize="11" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding IsAddAccountFormVisible}"
+                      Margin="14,12,14,14"
+                      Spacing="8">
+            <TextBlock Text="离线账号"
+                       FontSize="10"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+            <TextBox Classes="account-input"
+                     Text="{Binding NewOfflineName, Mode=TwoWay}"
+                     MaxLength="16"
+                     PlaceholderText="输入离线用户名（1-16 个字符）"
+                     PlaceholderForeground="{DynamicResource MutedTextBrush}"
+                     AutomationProperties.Name="离线用户名"
+                     AutomationProperties.AutomationId="HomeOfflineName" />
+            <Button Height="36"
+                    FontSize="11"
+                    Theme="{StaticResource PrimaryActionButtonTheme}"
+                    Content="添加离线账号"
+                    Command="{Binding AddOfflineAccountCommand}"
+                    AutomationProperties.AutomationId="HomeAddOfflineButton" />
+
+            <Border Height="1"
+                    Margin="0,4"
+                    Background="{DynamicResource DividerBrush}" />
+
+            <StackPanel IsVisible="{Binding MicrosoftConfigured}" Spacing="8">
+              <Button Theme="{StaticResource SecondaryButtonTheme}"
+                      Content="微软登录"
+                      Command="{Binding MicrosoftLoginCommand}"
+                      AutomationProperties.AutomationId="HomeMicrosoftLogin" />
+
+              <StackPanel IsVisible="{Binding HasDeviceCode}" Spacing="6">
+                <TextBlock Text="{Binding DeviceCode}"
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentBrush}" />
+                <TextBlock Text="在浏览器中输入上方代码完成登录。"
+                           FontSize="10"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+                <Button Theme="{StaticResource TextButtonTheme}"
+                        Classes="accent"
+                        Content="打开登录页"
+                        HorizontalAlignment="Left"
+                        Command="{Binding OpenVerificationUriCommand}"
+                        AutomationProperties.AutomationId="HomeOpenVerificationPage" />
+              </StackPanel>
+
+              <TextBlock Text="{Binding MicrosoftStatus}"
+                         IsVisible="{Binding HasMicrosoftStatus}"
+                         FontSize="10"
+                         Foreground="{DynamicResource SecondaryTextBrush}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <TextBlock Text="微软登录未配置。"
+                       IsVisible="{Binding MicrosoftUnavailable}"
+                       FontSize="10"
+                       Foreground="{DynamicResource MutedTextBrush}" />
+
+            <TextBlock Text="{Binding AccountStatus}"
+                       IsVisible="{Binding HasAccountStatus}"
+                       Classes="status"
+                       Classes.error="{Binding IsAccountStatusError}"
+                       FontSize="10"
+                       TextWrapping="Wrap" />
+
+            <Button Theme="{StaticResource TextButtonTheme}"
+                    Content="返回账号列表"
+                    IsVisible="{Binding HasAccounts}"
+                    Command="{Binding ShowAccountListCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <!-- 实例选择：同样位于主内容区内。 -->
+    <Border Grid.RowSpan="2"
+            Grid.ColumnSpan="4"
+            IsVisible="{Binding IsInstancePanelOpen}"
+            Width="300"
+            MaxHeight="360"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"
+            Margin="304,0,0,110"
+            Classes="panel window-drag-block motion-overlay"
+            ZIndex="20"
+            AutomationProperties.AutomationId="HomeInstancePanel">
+      <ScrollViewer Classes="panel-scroll">
+        <StackPanel>
+          <Grid Margin="14,10,10,8" ColumnDefinitions="*,Auto">
+            <TextBlock Text="选择实例"
+                       FontSize="10"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Theme="{StaticResource PanelIconButtonTheme}"
+                    Command="{Binding CloseInstancePanelCommand}"
+                    AutomationProperties.Name="关闭实例列表">
+              <Path Width="10"
+                    Height="10"
+                    Classes="icon"
+                    Stroke="{DynamicResource PrimaryTextBrush}"
+                    StrokeThickness="1.4"
+                    Data="{StaticResource IconClose}" />
+            </Button>
+          </Grid>
+
+          <Border Height="1" Background="{DynamicResource DividerBrush}" />
+
+          <ItemsControl ItemsSource="{Binding Instances}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:InstanceItem">
+                <Button Theme="{StaticResource RowButtonTheme}"
+                        Classes.selected="{Binding IsSelected}"
+                        Command="{Binding SelectCommand}"
+                        AutomationProperties.Name="{Binding Name}">
+                  <Grid ColumnDefinitions="Auto,10,*,Auto" Margin="14,0">
+                    <Grid Width="18"
+                          Height="18"
+                          VerticalAlignment="Center">
+                      <labs:AnimatedImage Width="18"
+                                          Height="18"
+                                          Stretch="Uniform"
+                                          IsPlaying="{Binding IsIconPlaying}"
+                                          Source="{Binding Icon}"
+                                          IsVisible="{Binding HasIcon}" />
+                      <Path Width="18"
+                            Height="18"
+                            Classes="icon"
+                            Stroke="{DynamicResource SecondaryTextBrush}"
+                            StrokeThickness="1.3"
+                            IsVisible="{Binding !HasIcon}"
+                            Data="{StaticResource IconCube}" />
+                    </Grid>
+
+                    <StackPanel Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Spacing="1">
+                      <TextBlock Text="{Binding Name}"
+                                 FontSize="11"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource PrimaryTextBrush}"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding DetailText}"
+                                 FontSize="10"
+                                 Foreground="{DynamicResource SecondaryTextBrush}"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <Path Grid.Column="3"
+                          IsVisible="{Binding IsSelected}"
+                          Width="12"
+                          Height="12"
+                          Classes="icon"
+                          Stroke="{DynamicResource AccentBrush}"
+                          StrokeThickness="1.8"
+                          VerticalAlignment="Center"
+                          Data="{StaticResource IconCheck}" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

@@ -12,16 +12,6 @@ public sealed class CurseForgeException : Exception
     }
 }
 
-public sealed record CurseForgeMod(
-    int Id,
-    string Name,
-    string Slug,
-    string Summary,
-    string? Author,
-    long DownloadCount,
-    DateTimeOffset? DateModified,
-    string? IconUrl);
-
 public sealed record CurseForgeFile(
     int Id,
     int ModId,
@@ -41,12 +31,6 @@ public sealed record CurseForgeFile(
         _ => "未知",
     };
 }
-
-public sealed record CurseForgeCategory(int Id, string Name);
-
-public sealed record CurseForgeSearchResult(
-    IReadOnlyList<CurseForgeMod> Mods,
-    int TotalCount);
 
 public sealed record CurseForgeFilePage(
     IReadOnlyList<CurseForgeFile> Files,

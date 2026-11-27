@@ -1,5 +1,6 @@
 using Beacon.Core.Utilities;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beacon.Core.Files;
 
@@ -35,10 +36,16 @@ internal sealed class MojangVersionService
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        var root = document.RootElement;
-        if (root.ValueKind != System.Text.Json.JsonValueKind.Object ||
+        return ParseVersions(document.RootElement, includeSnapshots);
+    }
+
+    internal static IReadOnlyList<MinecraftVersionInfo> ParseVersions(
+        JsonElement root,
+        bool includeSnapshots)
+    {
+        if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("versions", out var versions) ||
-            versions.ValueKind != System.Text.Json.JsonValueKind.Array)
+            versions.ValueKind != JsonValueKind.Array)
         {
             throw new InstallException("Mojang 版本清单格式无效。");
         }
@@ -46,7 +53,7 @@ internal sealed class MojangVersionService
         var result = new List<MinecraftVersionInfo>();
         foreach (var entry in versions.EnumerateArray())
         {
-            if (entry.ValueKind != System.Text.Json.JsonValueKind.Object)
+            if (entry.ValueKind != JsonValueKind.Object)
                 continue;
 
             var id = entry.GetString("id");
@@ -66,7 +73,7 @@ internal sealed class MojangVersionService
 
             DateTimeOffset releaseTime = default;
             if (entry.TryGetProperty("releaseTime", out var releaseElement) &&
-                releaseElement.ValueKind == System.Text.Json.JsonValueKind.String)
+                releaseElement.ValueKind == JsonValueKind.String)
             {
                 DateTimeOffset.TryParse(
                     releaseElement.GetString(),
@@ -80,7 +87,9 @@ internal sealed class MojangVersionService
                 type,
                 url,
                 entry.GetString("sha1"),
-                entry.GetLong("size"),
+                // version_manifest_v2 的条目只有 sha1，没有 size；
+                // 缺失时必须保持 null，不能当成 0 去校验 Content-Length。
+                entry.GetNullableLong("size"),
                 releaseTime));
         }
 
@@ -160,6 +169,9 @@ internal sealed class MojangVersionService
         if (string.IsNullOrWhiteSpace(url))
             return null;
 
-        return new DownloadInfo(url, value.GetString("sha1"), value.GetLong("size"));
+        return new DownloadInfo(
+            url,
+            value.GetString("sha1"),
+            value.GetLong("size"));
     }
 }

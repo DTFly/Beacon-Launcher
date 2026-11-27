@@ -5,7 +5,7 @@ namespace Beacon.Core.Tests;
 public sealed class ModCacheTests
 {
     [Fact]
-    public async Task Search_results_survive_a_new_cache_instance()
+    public async Task Project_lists_survive_a_new_cache_instance()
     {
         using var temp = new TempDirectory();
         var project = new ModProject(
@@ -19,23 +19,22 @@ public sealed class ModCacheTests
             DateTimeOffset.UtcNow,
             new[] { "fabric" },
             "https://example.com/icon.png");
-        var result = new ModSearchResult(new List<ModProject> { project }, 42);
+        var projects = new List<ModProject> { project };
 
         await new ModCache(temp.Path)
             .SetAsync(
-                "search-key",
-                result,
+                "projects-key",
+                projects,
                 TimeSpan.FromMinutes(1),
                 TestContext.Current.CancellationToken);
 
         var loaded = await new ModCache(temp.Path)
-            .GetAsync<ModSearchResult>(
-                "search-key",
+            .GetAsync<List<ModProject>>(
+                "projects-key",
                 TestContext.Current.CancellationToken);
 
         Assert.NotNull(loaded);
-        Assert.Equal(42, loaded.TotalCount);
-        var loadedProject = Assert.Single(loaded.Projects);
+        var loadedProject = Assert.Single(loaded);
         Assert.Equal("Test Mod", loadedProject.Name);
         Assert.Equal("fabric", Assert.Single(loadedProject.Categories));
     }

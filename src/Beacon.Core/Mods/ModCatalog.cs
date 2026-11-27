@@ -5,7 +5,7 @@ using Beacon.Core.Versions;
 namespace Beacon.Core.Mods;
 
 /// <summary>
-/// 统一 CurseForge / Modrinth 的 Mod 查询。
+/// 统一 CurseForge / Modrinth 的文件查询。
 /// 两个来源都优先走 MCIM 镜像，失败时回退官方接口；MCIM 不接收 CurseForge API Key。
 /// </summary>
 public sealed class ModCatalog
@@ -14,9 +14,7 @@ public sealed class ModCatalog
     private const string McimModrinthBase = "https://mod.mcimirror.top/modrinth/v2";
     private const string OfficialModrinthBase = "https://api.modrinth.com/v2";
 
-    private static readonly TimeSpan SearchCacheLifetime = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan FileCacheLifetime = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan CategoryCacheLifetime = TimeSpan.FromHours(24);
 
     private readonly CurseForgeClient _curseForgeMcim;
     private readonly CurseForgeClient? _curseForgeOfficial;
@@ -43,124 +41,39 @@ public sealed class ModCatalog
         _cache = new ModCache(cacheDirectory);
     }
 
-    public async Task<ModSearchResult> SearchAsync(
+    /// <summary>
+    /// 查询单个来源的一页搜索结果；合并、去重和排序由上层统一处理。
+    /// </summary>
+    public Task<ModSearchPage> SearchSourceAsync(
         ModSource source,
-        string? gameVersion,
-        LoaderKind? loader,
-        string? category,
+        ContentKind kind,
         string? query,
         int offset,
         int limit,
-        ModSort sort,
-        ContentKind kind = ContentKind.Mod,
         CancellationToken cancellationToken = default)
     {
-        var key = string.Join(
-            '|',
-            "search",
-            kind.ToString(),
-            source.ToString(),
-            Escape(gameVersion),
-            loader?.ToString() ?? string.Empty,
-            Escape(category),
-            Escape(query?.Trim().ToLowerInvariant()),
-            offset.ToString(CultureInfo.InvariantCulture),
-            limit.ToString(CultureInfo.InvariantCulture),
-            sort.ToString());
-
-        if (await _cache.GetAsync<ModSearchResult>(key, cancellationToken)
-                .ConfigureAwait(false) is { } cached)
-        {
-            return cached;
-        }
-
-        ModSearchResult result;
         if (source == ModSource.CurseForge)
         {
-            var categoryId = int.TryParse(category, out var parsed) ? parsed : (int?)null;
-            var cfSort = sort switch
-            {
-                ModSort.Default or ModSort.Popular => 2,
-                ModSort.Updated or ModSort.Newest => 3,
-                ModSort.Downloads => 6,
-                ModSort.Name => 4,
-                _ => 2,
-            };
-
             if (_curseForgeOfficial is null)
             {
-                result = await TryWithFallbackAsync(
-                        () => _curseForgeMcim
-                            .SearchModsAsync(
-                                gameVersion,
-                                loader,
-                                categoryId,
-                                query,
-                                offset,
-                                limit,
-                                cfSort,
-                                sortDescending: sort != ModSort.Name,
-                                classId: kind.CurseForgeClassId(),
-                                cancellationToken),
-                        null,
-                        cancellationToken,
-                        mapped => new ModSearchResult(
-                            mapped.Mods.Select(Map).ToList(),
-                            mapped.TotalCount))
-                    .ConfigureAwait(false);
+                return _curseForgeMcim.SearchAsync(
+                    kind, query, offset, limit, cancellationToken);
             }
-            else
-            {
-                result = await TryWithFallbackRaceAsync(
-                        token => _curseForgeMcim
-                            .SearchModsAsync(
-                                gameVersion,
-                                loader,
-                                categoryId,
-                                query,
-                                offset,
-                                limit,
-                                cfSort,
-                                sortDescending: sort != ModSort.Name,
-                                classId: kind.CurseForgeClassId(),
-                                token),
-                        token => _curseForgeOfficial
-                            .SearchModsAsync(
-                                gameVersion,
-                                loader,
-                                categoryId,
-                                query,
-                                offset,
-                                limit,
-                                cfSort,
-                                sortDescending: sort != ModSort.Name,
-                                classId: kind.CurseForgeClassId(),
-                                token),
-                        cancellationToken,
-                        mapped => new ModSearchResult(
-                            mapped.Mods.Select(Map).ToList(),
-                            mapped.TotalCount))
-                    .ConfigureAwait(false);
-            }
-        }
-        else
-        {
-            var projectType = kind.ModrinthProjectType() ?? "mod";
-            result = await TryWithFallbackRaceAsync(
-                    token => _modrinthMcim.SearchAsync(
-                        gameVersion, loader, category, query, offset, limit, sort,
-                        projectType, token),
-                    token => _modrinthOfficial.SearchAsync(
-                        gameVersion, loader, category, query, offset, limit, sort,
-                        projectType, token),
-                    cancellationToken)
-                .ConfigureAwait(false);
+
+            return TryWithFallbackRaceAsync(
+                token => _curseForgeMcim.SearchAsync(
+                    kind, query, offset, limit, token),
+                token => _curseForgeOfficial.SearchAsync(
+                    kind, query, offset, limit, token),
+                cancellationToken);
         }
 
-        await _cache
-            .SetAsync(key, result, SearchCacheLifetime, CancellationToken.None)
-            .ConfigureAwait(false);
-        return result;
+        return TryWithFallbackRaceAsync(
+            token => _modrinthMcim.SearchAsync(
+                kind, query, offset, limit, token),
+            token => _modrinthOfficial.SearchAsync(
+                kind, query, offset, limit, token),
+            cancellationToken);
     }
 
     public async Task<ModFilePage> GetFilesAsync(
@@ -235,55 +148,6 @@ public sealed class ModCatalog
 
         await _cache
             .SetAsync(key, result, FileCacheLifetime, CancellationToken.None)
-            .ConfigureAwait(false);
-        return result;
-    }
-
-    public async Task<IReadOnlyList<ModCategory>> GetCategoriesAsync(
-        ModSource source,
-        ContentKind kind = ContentKind.Mod,
-        CancellationToken cancellationToken = default)
-    {
-        var key = "categories|" + source + "|" + kind;
-        if (await _cache.GetAsync<List<ModCategory>>(key, cancellationToken)
-                .ConfigureAwait(false) is { } cached)
-        {
-            return cached;
-        }
-
-        List<ModCategory> result;
-        if (source == ModSource.CurseForge)
-        {
-            result = await TryWithFallbackAsync(
-                    () => _curseForgeMcim.GetCategoriesAsync(
-                        kind.CurseForgeClassId(), cancellationToken),
-                    _curseForgeOfficial is null
-                        ? null
-                        : () => _curseForgeOfficial.GetCategoriesAsync(
-                            kind.CurseForgeClassId(), cancellationToken),
-                    cancellationToken,
-                    categories => categories
-                        .Select(category => new ModCategory(
-                            category.Id.ToString(CultureInfo.InvariantCulture),
-                            category.Name))
-                        .ToList())
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            var projectType = kind.ModrinthProjectType() ?? "mod";
-            // Modrinth 的数据包没有独立分类，复用 Mod 分类。
-            var categoryType = kind == ContentKind.DataPack ? "mod" : projectType;
-            var categories = await TryWithFallbackAsync(
-                    () => _modrinthMcim.GetCategoriesAsync(categoryType, cancellationToken),
-                    () => _modrinthOfficial.GetCategoriesAsync(categoryType, cancellationToken),
-                    cancellationToken)
-                .ConfigureAwait(false);
-            result = categories.ToList();
-        }
-
-        await _cache
-            .SetAsync(key, result, CategoryCacheLifetime, CancellationToken.None)
             .ConfigureAwait(false);
         return result;
     }
@@ -422,18 +286,6 @@ public sealed class ModCatalog
             .ConfigureAwait(false);
         return map(value);
     }
-
-    private static ModProject Map(CurseForgeMod mod) => new(
-        ModSource.CurseForge,
-        mod.Id.ToString(CultureInfo.InvariantCulture),
-        mod.Slug,
-        mod.Name,
-        mod.Summary,
-        mod.Author,
-        mod.DownloadCount,
-        mod.DateModified,
-        [],
-        mod.IconUrl);
 
     private static ModFile Map(CurseForgeFile file)
     {

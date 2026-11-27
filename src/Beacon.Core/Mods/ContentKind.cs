@@ -54,10 +54,4 @@ public static class ContentKindInfo
         ContentKind.World => "saves",
         _ => "mods",
     };
-
-    public static bool SupportsLoader(this ContentKind kind) =>
-        kind is ContentKind.Mod or ContentKind.Modpack;
-
-    public static bool SupportsModrinth(this ContentKind kind) =>
-        kind != ContentKind.World;
 }

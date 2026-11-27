@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Beacon.Core.Build;
+using Beacon.Core.Utilities;
 
 namespace Beacon.Core.Auth;
 
@@ -64,7 +65,7 @@ public sealed class MicrosoftAuthService
         Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         _clientId = (clientId ?? BuildSecrets.MsClientId).Trim();
-        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        _http = httpClient ?? HttpClients.CreateApiClient();
         _delay = delay ?? ((value, token) => Task.Delay(value, token));
     }
 
@@ -406,7 +407,7 @@ public sealed class MicrosoftAuthService
                 () =>
                 {
                     var request = new HttpRequestMessage(HttpMethod.Get, MinecraftProfileEndpoint);
-                    request.Headers.UserAgent.ParseAdd(BuildInfo.UserAgent);
+                    HttpClients.ApplyUserAgent(request);
                     request.Headers.Accept.ParseAdd("application/json");
                     request.Headers.Authorization =
                         new System.Net.Http.Headers.AuthenticationHeaderValue(
@@ -505,7 +506,7 @@ public sealed class MicrosoftAuthService
         IReadOnlyDictionary<string, string> form)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, uri);
-        request.Headers.UserAgent.ParseAdd(BuildInfo.UserAgent);
+        HttpClients.ApplyUserAgent(request);
         request.Headers.Accept.ParseAdd("application/json");
         request.Content = new FormUrlEncodedContent(form);
         return request;
@@ -514,7 +515,7 @@ public sealed class MicrosoftAuthService
     private static HttpRequestMessage CreateJsonRequest<T>(Uri uri, T payload)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, uri);
-        request.Headers.UserAgent.ParseAdd(BuildInfo.UserAgent);
+        HttpClients.ApplyUserAgent(request);
         request.Headers.Accept.ParseAdd("application/json");
         request.Content = new StringContent(
             JsonSerializer.Serialize(payload),

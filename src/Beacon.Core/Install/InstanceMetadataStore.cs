@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using Beacon.Core.Utilities;
 using Beacon.Core.Versions;
 
 namespace Beacon.Core.Install;
@@ -28,13 +28,6 @@ internal sealed class InstanceMetadataStore
 {
     private const string LegacyRelativePath = ".beacon/instance.json";
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
-
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly string _root;
 
@@ -85,26 +78,13 @@ internal sealed class InstanceMetadataStore
 
     private string MetadataPath(string folderId, string instanceName)
     {
-        var folder = Sanitize(folderId, "folder");
-        var name = Sanitize(instanceName, "instance");
+        var folder = PathUtility.SanitizeFileName(folderId, "folder");
+        var name = PathUtility.SanitizeFileName(instanceName, "instance");
         return Path.Combine(_root, folder, name + ".json");
     }
 
     private static string LegacyPath(string versionDirectory) =>
         Path.Combine(versionDirectory, LegacyRelativePath.Replace('/', Path.DirectorySeparatorChar));
-
-    private static string Sanitize(string value, string fallback)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return fallback;
-
-        var invalid = Path.GetInvalidFileNameChars();
-        var chars = value.Select(c => invalid.Contains(c) ? '_' : c).ToArray();
-        var result = new string(chars).Trim();
-        return string.IsNullOrWhiteSpace(result) || result is "." or ".."
-            ? fallback
-            : result;
-    }
 
     private static InstanceMetadata? ReadFile(string path)
     {
@@ -115,7 +95,7 @@ internal sealed class InstanceMetadataStore
 
             return JsonSerializer.Deserialize<InstanceMetadata>(
                 File.ReadAllText(path, Encoding.UTF8),
-                JsonOptions);
+                JsonDefaults.IndentedWithEnums);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -123,23 +103,8 @@ internal sealed class InstanceMetadataStore
         }
     }
 
-    private static void WriteFile(string path, InstanceMetadata metadata)
-    {
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrWhiteSpace(directory))
-            Directory.CreateDirectory(directory);
-
-        var temp = path + ".tmp";
-        try
-        {
-            File.WriteAllText(temp, JsonSerializer.Serialize(metadata, JsonOptions), Utf8NoBom);
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            TryDelete(temp);
-        }
-    }
+    private static void WriteFile(string path, InstanceMetadata metadata) =>
+        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(metadata, JsonDefaults.IndentedWithEnums));
 
     private static void TryDeleteLegacy(string path)
     {

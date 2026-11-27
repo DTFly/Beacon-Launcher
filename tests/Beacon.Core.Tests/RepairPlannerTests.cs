@@ -40,6 +40,7 @@ public sealed class RepairPlannerTests
             FolderId: "current",
             FolderName: "当前文件夹",
             FolderPath: temp.Path,
+            GameDirectory: temp.Path,
             VersionName: "Test",
             AssetsDirectory: assets,
             LibrariesDirectory: Path.Combine(temp.Path, "libraries"),

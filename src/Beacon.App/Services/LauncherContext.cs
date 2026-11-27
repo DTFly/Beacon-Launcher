@@ -1,4 +1,3 @@
-using System.Net;
 using Beacon.Core.Auth;
 using Beacon.Core.Configuration;
 using Beacon.Core.Files;
@@ -6,16 +5,27 @@ using Beacon.Core.GameFolders;
 using Beacon.Core.Install;
 using Beacon.Core.Launching;
 using Beacon.Core.Mods;
+using Beacon.App.Services.Icons;
+using Beacon.App.Services.Navigation;
+using Beacon.App.Services.Tasks;
+using Beacon.App.Services.Updates;
+using Beacon.Core.Utilities;
 using Beacon.Core.Versions;
 
 namespace Beacon.App.Services;
 
 public sealed class LauncherContext
 {
+    private readonly object _initializationLock = new();
+    private Task? _initializationTask;
+
     public LauncherContext()
     {
         Paths = new BlPaths();
         Paths.EnsureCreated();
+
+        Navigation = new NavigationHistory();
+        Tasks = new TaskCenter();
 
         ConfigService = new ConfigService(Paths);
         FolderService = new GameFolderService(Paths, ConfigService);
@@ -27,9 +37,10 @@ public sealed class LauncherContext
         Microsoft = new MicrosoftAccountService(Accounts, MicrosoftTokens, MicrosoftAuth);
         Settings = new GlobalSettingsService(ConfigService);
         PlanBuilder = new LaunchPlanBuilder(Paths, FolderService, Scanner, Accounts, ConfigService);
+        GameLauncher = new GameLauncher(Paths);
         RepairPlanner = new RepairPlanner(FolderService, Scanner, ConfigService);
 
-        Http = Downloader.CreateHttpClient();
+        Http = HttpClients.CreateDownloadClient();
         FileDownloader = new Downloader(Http, maxConcurrency: 16);
         Repair = new RepairService(RepairPlanner, FileDownloader);
         Installer = new GameInstallService(
@@ -40,31 +51,25 @@ public sealed class LauncherContext
             ConfigService);
         Instances = new InstanceManager(Paths, ConfigService);
 
-        // Mod 元数据是小型 JSON 请求，使用独立的系统 HTTP 客户端，
-        // 避免下载器为大数据连接做的地址逐个探测拖慢首屏。
-        // Mod API 的 JSON 很大（CurseForge 搜索单页约 550 KB），
-        // 开启自动解压后实际传输通常只有几十 KB。
-        ModHttp = new HttpClient(new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            ConnectTimeout = TimeSpan.FromSeconds(15),
-            MaxConnectionsPerServer = 16,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-        })
-        {
-            Timeout = TimeSpan.FromSeconds(30),
-        };
+        // Mod 元数据是小型 JSON 请求，使用独立 API 客户端，避免下载器的大文件连接参数拖慢首屏。
+        // 开启自动解压后，CurseForge 搜索页的实际传输通常只有几十 KB。
+        ModHttp = HttpClients.CreateApiClient();
         ModCatalog = new ModCatalog(ModHttp, Paths.ModCacheDirectory);
+        Translations = new ModTranslationClient(ModHttp);
         Mods = new ModInstallService(ModCatalog, FileDownloader);
         Modpacks = new ModpackInstallService(
             ModCatalog,
             FileDownloader,
             Installer,
             Paths.TempDirectory);
-        ModIcons = new ModIconLoader(ModHttp, Paths.ModIconCacheDirectory);
+        ContentIcons = new ContentIconLoader(ModHttp, Paths.ContentIconCacheDirectory);
+
+        Updates = new UpdateCoordinator(this);
     }
 
     public BlPaths Paths { get; }
+    public NavigationHistory Navigation { get; }
+    public TaskCenter Tasks { get; }
     public ConfigService ConfigService { get; }
     public GameFolderService FolderService { get; }
     public IsolationStore Isolation { get; }
@@ -75,6 +80,7 @@ public sealed class LauncherContext
     public MicrosoftAccountService Microsoft { get; }
     public GlobalSettingsService Settings { get; }
     public LaunchPlanBuilder PlanBuilder { get; }
+    public GameLauncher GameLauncher { get; }
     public RepairPlanner RepairPlanner { get; }
     public HttpClient Http { get; }
     public Downloader FileDownloader { get; }
@@ -83,9 +89,11 @@ public sealed class LauncherContext
     public InstanceManager Instances { get; }
     public HttpClient ModHttp { get; }
     public ModCatalog ModCatalog { get; }
+    public ModTranslationClient Translations { get; }
     public ModInstallService Mods { get; }
     public ModpackInstallService Modpacks { get; }
-    public ModIconLoader ModIcons { get; }
+    public ContentIconLoader ContentIcons { get; }
+    public UpdateCoordinator Updates { get; }
 
     public GameFolder? SelectedFolder { get; private set; }
     public VersionSummary? SelectedVersion { get; private set; }
@@ -93,7 +101,22 @@ public sealed class LauncherContext
 
     public event EventHandler? StateChanged;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
+    {
+        lock (_initializationLock)
+        {
+            if (_initializationTask is null ||
+                _initializationTask.IsFaulted ||
+                _initializationTask.IsCanceled)
+            {
+                _initializationTask = InitializeCoreAsync();
+            }
+
+            return _initializationTask;
+        }
+    }
+
+    private async Task InitializeCoreAsync()
     {
         var state = await Task.Run(() =>
         {

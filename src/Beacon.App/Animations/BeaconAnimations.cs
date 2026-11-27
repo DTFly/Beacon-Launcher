@@ -2,8 +2,8 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
-using Avalonia.Layout;
 using Avalonia.Media;
+using Beacon.App.Animations.PageTransitions;
 
 namespace Beacon.App.Animations;
 
@@ -17,7 +17,7 @@ public static class BeaconAnimations
     public static bool AnimationsEnabled { get; } = QueryAnimationsEnabled();
 
     public static readonly TimeSpan PressDuration =
-        AnimationsEnabled ? TimeSpan.FromMilliseconds(90) : TimeSpan.Zero;
+        AnimationsEnabled ? TimeSpan.FromMilliseconds(100) : TimeSpan.Zero;
 
     public static readonly TimeSpan HoverDuration =
         AnimationsEnabled ? TimeSpan.FromMilliseconds(140) : TimeSpan.Zero;
@@ -25,55 +25,42 @@ public static class BeaconAnimations
     public static readonly TimeSpan SelectionDuration =
         AnimationsEnabled ? TimeSpan.FromMilliseconds(220) : TimeSpan.Zero;
 
-    // 宽度动画必然触发布局；比其他动画更短，减少每帧重排时间。
-    public static readonly TimeSpan SidebarDuration =
-        AnimationsEnabled ? TimeSpan.FromMilliseconds(260) : TimeSpan.Zero;
+    /// <summary>详情页从右侧铺满内容区的时长。</summary>
+    public static readonly TimeSpan DetailRevealDuration =
+        AnimationsEnabled ? TimeSpan.FromMilliseconds(400) : TimeSpan.Zero;
+
+    /// <summary>
+    /// 详情页大位移使用正弦缓出：启动仍然利落，末端减速更均匀，不会在贴边前长时间缓慢爬行。
+    /// </summary>
+    public static SineEaseOut DetailRevealEasing { get; } = new();
 
     public static readonly TimeSpan PageDuration =
         AnimationsEnabled ? TimeSpan.FromMilliseconds(180) : TimeSpan.Zero;
 
-    public static readonly TimeSpan ModalDuration =
+    public static readonly TimeSpan OverlayDuration =
         AnimationsEnabled ? TimeSpan.FromMilliseconds(160) : TimeSpan.Zero;
 
-    private static readonly Transitions HorizontalSlideTransitions =
-        Slide(TranslateTransform.XProperty);
+    /// <summary>列表首次加载完成时，逐行淡入并轻微上浮。</summary>
+    public static readonly TimeSpan ListRevealDuration =
+        AnimationsEnabled ? TimeSpan.FromMilliseconds(180) : TimeSpan.Zero;
+
+    public const int ListRevealStaggerMilliseconds = 30;
+    public const int ListRevealMaxStaggerIndex = 12;
+    public const double ListRevealOffset = 8;
+
+    public const double PageSlideOffset = 10;
+
+    public static CubicEaseOut StandardEasing { get; } = new();
 
     private static readonly Transitions VerticalSlideTransitions =
         Slide(TranslateTransform.YProperty);
 
-    private static readonly Transitions WidthTransitions = CreateWidth();
-    private static readonly Transitions OpacityTransitions = CreateOpacity();
-    private static readonly Transitions ScaleTransitions = CreateScale();
-    private static readonly Transitions DetailsPanelTransitions = CreateDetailsPanel();
-    private static readonly Transitions LoaderPanelTransitions = CreateLoaderPanel();
-    private static readonly Transitions ChevronTransitions = CreateChevron();
-
-    public static Transitions HorizontalSlide() => HorizontalSlideTransitions;
+    private static readonly Transitions HorizontalSlideTransitions =
+        Slide(TranslateTransform.XProperty);
 
     public static Transitions VerticalSlide() => VerticalSlideTransitions;
 
-    public static Transitions SidebarWidth() => WidthTransitions;
-
-    public static Transitions Opacity() => OpacityTransitions;
-
-    public static Transitions Scale() => ScaleTransitions;
-
-    /// <summary>
-    /// 下载页详情卡的宽度、间距和透明度；横向位移由 HorizontalSlide 负责。
-    /// </summary>
-    public static Transitions DetailsPanel() => DetailsPanelTransitions;
-
-    /// <summary>
-    /// 下载页加载器下拉框的高度和透明度。
-    /// </summary>
-    public static Transitions LoaderPanel() => LoaderPanelTransitions;
-
-    /// <summary>
-    /// 加载器下拉框右侧箭头的旋转。
-    /// </summary>
-    public static Transitions Chevron() => ChevronTransitions;
-
-    public static IPageTransition PageFade() => new CrossFade(PageDuration);
+    public static Transitions HorizontalSlide() => HorizontalSlideTransitions;
 
     public static IPageTransition PageSlideFade() => new SlideFadePageTransition();
 
@@ -88,127 +75,7 @@ public static class BeaconAnimations
             {
                 Property = property,
                 Duration = SelectionDuration,
-                Easing = new CubicEaseOut(),
-            },
-        };
-    }
-
-    private static Transitions CreateWidth()
-    {
-        if (!AnimationsEnabled)
-            return new Transitions();
-
-        return new Transitions
-        {
-            new DoubleTransition
-            {
-                Property = Layoutable.WidthProperty,
-                Duration = SidebarDuration,
-                Easing = new CubicEaseOut(),
-            },
-        };
-    }
-
-    private static Transitions CreateOpacity()
-    {
-        if (!AnimationsEnabled)
-            return new Transitions();
-
-        return new Transitions
-        {
-            new DoubleTransition
-            {
-                Property = Visual.OpacityProperty,
-                Duration = ModalDuration,
-                Easing = new CubicEaseOut(),
-            },
-        };
-    }
-
-    private static Transitions CreateLoaderPanel()
-    {
-        if (!AnimationsEnabled)
-            return new Transitions();
-
-        return new Transitions
-        {
-            new DoubleTransition
-            {
-                Property = Layoutable.MaxHeightProperty,
-                Duration = SelectionDuration,
-                Easing = new CubicEaseOut(),
-            },
-            new DoubleTransition
-            {
-                Property = Visual.OpacityProperty,
-                Duration = SelectionDuration,
-                Easing = new CubicEaseOut(),
-            },
-        };
-    }
-
-    private static Transitions CreateChevron()
-    {
-        if (!AnimationsEnabled)
-            return new Transitions();
-
-        return new Transitions
-        {
-            new DoubleTransition
-            {
-                Property = RotateTransform.AngleProperty,
-                Duration = SelectionDuration,
-                Easing = new CubicEaseOut(),
-            },
-        };
-    }
-
-    private static Transitions CreateDetailsPanel()
-    {
-        if (!AnimationsEnabled)
-            return new Transitions();
-
-        return new Transitions
-        {
-            new DoubleTransition
-            {
-                Property = Layoutable.WidthProperty,
-                Duration = SelectionDuration,
-                Easing = new CubicEaseOut(),
-            },
-            new ThicknessTransition
-            {
-                Property = Layoutable.MarginProperty,
-                Duration = SelectionDuration,
-                Easing = new CubicEaseOut(),
-            },
-            new DoubleTransition
-            {
-                Property = Visual.OpacityProperty,
-                Duration = SelectionDuration,
-                Easing = new CubicEaseOut(),
-            },
-        };
-    }
-
-    private static Transitions CreateScale()
-    {
-        if (!AnimationsEnabled)
-            return new Transitions();
-
-        return new Transitions
-        {
-            new DoubleTransition
-            {
-                Property = ScaleTransform.ScaleXProperty,
-                Duration = ModalDuration,
-                Easing = new CubicEaseOut(),
-            },
-            new DoubleTransition
-            {
-                Property = ScaleTransform.ScaleYProperty,
-                Duration = ModalDuration,
-                Easing = new CubicEaseOut(),
+                Easing = StandardEasing,
             },
         };
     }

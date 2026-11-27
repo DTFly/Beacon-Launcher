@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Beacon.Core.Configuration;
+using Beacon.Core.Utilities;
 
 namespace Beacon.Core.Auth;
 
@@ -119,17 +120,7 @@ public sealed class MicrosoftTokenStore
         bytes[Magic.Length] = FormatVersion;
         encrypted.CopyTo(bytes, Magic.Length + 1);
 
-        var tempFile = _paths.TokensFile + ".tmp";
-        try
-        {
-            File.WriteAllBytes(tempFile, bytes);
-            File.Move(tempFile, _paths.TokensFile, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(tempFile))
-                File.Delete(tempFile);
-        }
+        AtomicFile.WriteAllBytes(_paths.TokensFile, bytes);
     }
 
     private void TryDelete()

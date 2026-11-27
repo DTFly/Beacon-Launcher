@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using Beacon.Core.Build;
 using Beacon.Core.Configuration;
+using Beacon.Core.Files;
 
 namespace Beacon.Core.Launching;
 
@@ -19,8 +20,6 @@ public sealed record GameLaunchResult(
 public sealed class GameLauncher
 {
     private const int MaxRecentLines = 200;
-
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly BlPaths _paths;
 
@@ -44,7 +43,8 @@ public sealed class GameLauncher
         LaunchPlan plan,
         string logPath,
         Action<string>? output = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action? onStarted = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentException.ThrowIfNullOrWhiteSpace(logPath);
@@ -66,7 +66,7 @@ public sealed class GameLauncher
         var startedAtUtc = DateTime.UtcNow;
         var stopwatch = Stopwatch.StartNew();
 
-        await using var log = new StreamWriter(logPath, append: false, Utf8NoBom)
+        await using var log = new StreamWriter(logPath, append: false, TextEncodings.Utf8NoBom)
         {
             AutoFlush = true,
         };
@@ -77,6 +77,27 @@ public sealed class GameLauncher
         await log.WriteLineAsync($"Java: {plan.Java.Path} (major {plan.Java.MajorVersion})");
         await log.WriteLineAsync($"工作目录: {plan.GameDirectory}");
         await log.WriteLineAsync($"本地库文件: 解压 {extractedNatives} 个到 {plan.NativesDirectory}");
+
+        LegacyAssetMappingResult? mappedLegacyAssets = null;
+        try
+        {
+            mappedLegacyAssets = MaterializeLegacyAssets(plan);
+        }
+        catch (GameLaunchException ex)
+        {
+            await log.WriteLineAsync($"旧版资源映射失败: {ex.Message}");
+            throw;
+        }
+
+        if (mappedLegacyAssets is not null)
+        {
+            await log.WriteLineAsync(
+                $"旧版资源映射: 复制 {mappedLegacyAssets.Copied} 个，" +
+                $"已存在 {mappedLegacyAssets.Existing} 个。");
+            foreach (var warning in mappedLegacyAssets.Warnings)
+                await log.WriteLineAsync($"旧版资源警告: {warning}");
+        }
+
         await log.WriteLineAsync("命令:");
         await log.WriteLineAsync(LogRedaction.Redact(plan.CommandPreview, plan.Session.AccessToken));
         await log.WriteLineAsync("---- 游戏输出 ----");
@@ -108,6 +129,15 @@ public sealed class GameLauncher
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
             throw new GameLaunchException($"无法启动 Java 进程：{plan.Java.Path}", ex);
+        }
+
+        try
+        {
+            onStarted?.Invoke();
+        }
+        catch
+        {
+            // A notification sink must never break the launch itself.
         }
 
         using (process)
@@ -204,7 +234,7 @@ public sealed class GameLauncher
                 : string.Empty;
             throw new GameLaunchException(
                 $"启动前检查失败：缺少 {plan.MissingFiles.Count} 个文件。" +
-                $"{Environment.NewLine}M4 的修复功能尚未实现，请先补齐文件。" +
+                $"{Environment.NewLine}请先在实例管理中运行修复后再启动。" +
                 $"{Environment.NewLine}{string.Join(Environment.NewLine, lines)}{more}");
         }
 
@@ -235,6 +265,37 @@ public sealed class GameLauncher
                 $"本地库中有 {missingNatives.Count} 个文件不存在：" +
                 $"{Environment.NewLine}{string.Join(Environment.NewLine, missingNatives.Take(12))}");
         }
+    }
+
+    private static LegacyAssetMappingResult? MaterializeLegacyAssets(LaunchPlan plan)
+    {
+        var layout = plan.LegacyAssets;
+        if (layout is null || !layout.RequiresMapping)
+            return null;
+
+        var result = LegacyAssetMapper.Materialize(layout);
+        if (result.MissingSources > 0)
+        {
+            throw new GameLaunchException(
+                $"旧版资源不完整：有 {result.MissingSources} 个资源对象缺失。" +
+                $"{Environment.NewLine}请先在实例管理中运行修复后再启动。");
+        }
+
+        if (result.Failures.Count > 0)
+        {
+            const int sampleCount = 8;
+            var lines = result.Failures
+                .Take(sampleCount)
+                .Select(failure => $"  {failure.Path}：{failure.Message}");
+            var more = result.Failures.Count > sampleCount
+                ? $"{Environment.NewLine}  ... 还有 {result.Failures.Count - sampleCount} 个文件"
+                : string.Empty;
+            throw new GameLaunchException(
+                $"旧版资源映射失败（{result.Failures.Count} 个文件）：" +
+                $"{Environment.NewLine}{string.Join(Environment.NewLine, lines)}{more}");
+        }
+
+        return result;
     }
 
     private static async Task PumpAsync(

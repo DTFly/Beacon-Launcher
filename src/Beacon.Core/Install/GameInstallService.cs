@@ -1,7 +1,4 @@
 using Beacon.Core.Utilities;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beacon.Core.Configuration;
@@ -19,13 +16,6 @@ namespace Beacon.Core.Install;
 /// </summary>
 public sealed class GameInstallService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly BlPaths _paths;
     private readonly Downloader _downloader;
@@ -550,10 +540,7 @@ public sealed class GameInstallService
         // 这样其他启动器读取 versions/<id>/<id>.jar 时行为一致。
         var cacheKey = client.Sha1;
         if (string.IsNullOrWhiteSpace(cacheKey))
-        {
-            cacheKey = Convert.ToHexString(
-                SHA256.HashData(Encoding.UTF8.GetBytes(client.Url)));
-        }
+            cacheKey = Hashing.Sha256Hex(client.Url);
 
         var cachePath = Path.Combine(_paths.ClientJarCacheDirectory, cacheKey + ".jar");
         if (!FileIntegrity.Matches(cachePath, client.Size, client.Sha1))
@@ -619,21 +606,7 @@ public sealed class GameInstallService
             }
         }
 
-        var directory = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrWhiteSpace(directory))
-            Directory.CreateDirectory(directory);
-
-        var temp = path + ".beacon-" + Guid.NewGuid().ToString("N")[..8] + ".tmp";
-        try
-        {
-            File.Copy(cachePath, temp, overwrite: true);
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp))
-                File.Delete(temp);
-        }
+        AtomicFile.Copy(cachePath, path);
     }
 
     private async Task<RepairResult> RepairAsync(
@@ -678,39 +651,11 @@ public sealed class GameInstallService
         }
     }
 
-    private static void WriteJsonAtomically(string path, JsonObject json)
-    {
-        var directory = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrWhiteSpace(directory))
-            Directory.CreateDirectory(directory);
+    private static void WriteJsonAtomically(string path, JsonObject json) =>
+        AtomicFile.WriteAllText(path, json.ToJsonString(JsonDefaults.Indented));
 
-        var temp = path + ".beacon-" + Guid.NewGuid().ToString("N")[..8] + ".tmp";
-        try
-        {
-            File.WriteAllText(temp, json.ToJsonString(JsonOptions), Utf8NoBom);
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp))
-                File.Delete(temp);
-        }
-    }
-
-    private static void WriteBytesAtomically(string path, byte[] bytes)
-    {
-        var temp = path + ".beacon-" + Guid.NewGuid().ToString("N")[..8] + ".tmp";
-        try
-        {
-            File.WriteAllBytes(temp, bytes);
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp))
-                File.Delete(temp);
-        }
-    }
+    private static void WriteBytesAtomically(string path, byte[] bytes) =>
+        AtomicFile.WriteAllBytes(path, bytes);
 
     private void TryWriteMetadata(
         GameFolder folder,

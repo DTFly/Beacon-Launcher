@@ -1,7 +1,5 @@
 using Beacon.Core.Utilities;
-using System.Globalization;
 using System.Text.Json;
-using Beacon.Core.Build;
 using Beacon.Core.Versions;
 
 namespace Beacon.Core.Mods;
@@ -28,50 +26,35 @@ public sealed class ModrinthClient
         _baseUrl = baseUrl.TrimEnd('/');
     }
 
-    public async Task<ModSearchResult> SearchAsync(
-        string? gameVersion,
-        LoaderKind? loader,
-        string? category,
+    /// <summary>
+    /// 按关键词搜索一页工程。排序交给上层统一处理，这里固定按相关度请求。
+    /// </summary>
+    public async Task<ModSearchPage> SearchAsync(
+        ContentKind kind,
         string? query,
         int offset,
         int limit,
-        ModSort sort,
-        string projectType = "mod",
         CancellationToken cancellationToken = default)
     {
-        var facets = new List<List<string>>
+        if (kind.ModrinthProjectType() is not { } projectType)
+            return new ModSearchPage([], 0);
+
+        var facets = JsonSerializer.Serialize(new List<List<string>>
         {
             new() { "project_type:" + projectType },
-        };
+        });
 
-        if (!string.IsNullOrWhiteSpace(gameVersion))
-            facets.Add(new() { "versions:" + gameVersion });
+        var parameters = new UrlQuery()
+            .Add("index", "relevance")
+            .Add("offset", Math.Max(0, offset))
+            .Add("limit", Math.Clamp(limit, 1, MaxPageSize))
+            .Add("facets", facets);
 
-        if (GetLoaderName(loader) is { } loaderName)
-            facets.Add(new() { "categories:" + loaderName });
-
-        if (!string.IsNullOrWhiteSpace(category))
-            facets.Add(new() { "categories:" + category });
-
-        var index = sort switch
-        {
-            ModSort.Updated => "updated",
-            ModSort.Newest => "newest",
-            ModSort.Default or ModSort.Relevance or ModSort.Name => "relevance",
-            _ => "downloads",
-        };
-
-        var parameters = new List<string>
-        {
-            "query=" + Uri.EscapeDataString((query ?? string.Empty).Trim()),
-            "facets=" + Uri.EscapeDataString(JsonSerializer.Serialize(facets)),
-            "index=" + index,
-            "offset=" + Math.Max(0, offset),
-            "limit=" + Math.Clamp(limit, 1, MaxPageSize),
-        };
+        if (!string.IsNullOrWhiteSpace(query))
+            parameters.Add("query", query.Trim());
 
         using var document = await GetAsync(
-                "/search?" + string.Join("&", parameters),
+                parameters.Apply("/search"),
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -101,7 +84,7 @@ public sealed class ModrinthClient
                 hit.GetString("icon_url")));
         }
 
-        return new ModSearchResult(projects, root.GetInt("total_hits"));
+        return new ModSearchPage(projects, root.GetInt("total_hits"));
     }
 
     public async Task<ModFilePage> GetFilesAsync(
@@ -127,24 +110,14 @@ public sealed class ModrinthClient
             }
         }
 
-        var parameters = new List<string>();
+        var parameters = new UrlQuery();
         if (!string.IsNullOrWhiteSpace(gameVersion))
-        {
-            parameters.Add(
-                "game_versions=" +
-                Uri.EscapeDataString(JsonSerializer.Serialize(new[] { gameVersion })));
-        }
+            parameters.Add("game_versions", JsonSerializer.Serialize(new[] { gameVersion }));
 
         if (GetLoaderName(loader) is { } loaderName)
-        {
-            parameters.Add(
-                "loaders=" +
-                Uri.EscapeDataString(JsonSerializer.Serialize(new[] { loaderName })));
-        }
+            parameters.Add("loaders", JsonSerializer.Serialize(new[] { loaderName }));
 
-        var path = $"/project/{Uri.EscapeDataString(projectId)}/version";
-        if (parameters.Count > 0)
-            path += "?" + string.Join("&", parameters);
+        var path = parameters.Apply($"/project/{Uri.EscapeDataString(projectId)}/version");
 
         using var document = await GetAsync(path, cancellationToken).ConfigureAwait(false);
         if (document.RootElement.ValueKind != JsonValueKind.Array)
@@ -209,76 +182,19 @@ public sealed class ModrinthClient
         return Slice(files, offset, pageSize);
     }
 
-    public async Task<IReadOnlyList<ModCategory>> GetCategoriesAsync(
-        string projectType = "mod",
-        CancellationToken cancellationToken = default)
-    {
-        using var document = await GetAsync("/tag/category", cancellationToken).ConfigureAwait(false);
-        if (document.RootElement.ValueKind != JsonValueKind.Array)
-            return [];
-
-        var categories = new List<ModCategory>();
-        foreach (var entry in document.RootElement.EnumerateArray())
-        {
-            if (entry.ValueKind != JsonValueKind.Object ||
-                !string.Equals(entry.GetString("project_type"), projectType, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var name = entry.GetString("name");
-            if (string.IsNullOrWhiteSpace(name))
-                continue;
-
-            categories.Add(new ModCategory(name, DisplayCategoryName(name)));
-        }
-
-        return categories
-            .OrderBy(category => category.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
-    }
-
-    private async Task<JsonDocument> GetAsync(
+    private Task<JsonDocument> GetAsync(
         string path,
-        CancellationToken cancellationToken)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(RequestTimeout);
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, _baseUrl + path);
-        request.Headers.TryAddWithoutValidation("User-Agent", BuildInfo.UserAgent);
-        request.Headers.TryAddWithoutValidation("Accept", "application/json");
-
-        try
-        {
-            using var response = await _http
-                .SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token)
-                .ConfigureAwait(false);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new CurseForgeException(
-                    $"Modrinth 请求失败（HTTP {(int)response.StatusCode}）。");
-            }
-
-            var text = await response.Content
-                .ReadAsStringAsync(timeout.Token)
-                .ConfigureAwait(false);
-            return JsonDocument.Parse(text);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new CurseForgeException("Modrinth 请求超时。");
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new CurseForgeException("无法连接 Modrinth。", ex);
-        }
-        catch (JsonException ex)
-        {
-            throw new CurseForgeException("Modrinth 返回了无效数据。", ex);
-        }
-    }
+        CancellationToken cancellationToken) =>
+        JsonApiClient.GetAsync(
+            _http,
+            _baseUrl + path,
+            RequestTimeout,
+            "Modrinth",
+            static (message, inner) => inner is null
+                ? new CurseForgeException(message)
+                : new CurseForgeException(message, inner),
+            configureRequest: null,
+            cancellationToken);
 
     private static ModFilePage Slice(IReadOnlyList<ModFile> files, int offset, int pageSize)
     {
@@ -305,11 +221,6 @@ public sealed class ModrinthClient
         "alpha" => 3,
         _ => 1,
     };
-
-    private static string DisplayCategoryName(string name) =>
-        name.Length == 0
-            ? name
-            : char.ToUpperInvariant(name[0]) + name[1..];
 
     private static string? GetSha1(JsonElement file)
     {

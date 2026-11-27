@@ -889,7 +889,7 @@ internal static class Program
                 Console.Error.WriteLine($"  [{file.Kind}] {file.Path}");
             if (plan.MissingFiles.Count > 12)
                 Console.Error.WriteLine($"  ... 还有 {plan.MissingFiles.Count - 12} 个");
-            Console.Error.WriteLine("M4 的修复功能尚未实现，请先补齐文件。");
+            Console.Error.WriteLine("请先运行 beacon repair 补齐文件后再启动。");
             return 1;
         }
 
@@ -991,7 +991,7 @@ internal static class Program
             Console.WriteLine();
         }
 
-        using var httpClient = Downloader.CreateHttpClient();
+        using var httpClient = HttpClients.CreateDownloadClient();
         var downloader = new Downloader(httpClient, concurrency);
         var service = new RepairService(planner, downloader);
 
@@ -1054,7 +1054,7 @@ internal static class Program
     private static int RunVersions(CliOptions options, BlPaths paths)
     {
         var mirror = ResolveMirror(options, paths);
-        using var http = Downloader.CreateHttpClient();
+        using var http = HttpClients.CreateDownloadClient();
         var service = new GameInstallService(
             paths,
             http,
@@ -1101,7 +1101,7 @@ internal static class Program
         }
 
         var mirror = ResolveMirror(options, paths);
-        using var http = Downloader.CreateHttpClient();
+        using var http = HttpClients.CreateDownloadClient();
         var service = new GameInstallService(
             paths,
             http,
@@ -1172,7 +1172,7 @@ internal static class Program
 
         var mirror = ResolveMirror(options, paths);
         var configService = new ConfigService(paths);
-        using var http = Downloader.CreateHttpClient();
+        using var http = HttpClients.CreateDownloadClient();
         var service = new GameInstallService(
             paths,
             http,
@@ -1250,7 +1250,7 @@ internal static class Program
         }
 
         var mirror = ResolveMirror(options, paths);
-        using var http = Downloader.CreateHttpClient();
+        using var http = HttpClients.CreateDownloadClient();
         var service = new GameInstallService(
             paths,
             http,

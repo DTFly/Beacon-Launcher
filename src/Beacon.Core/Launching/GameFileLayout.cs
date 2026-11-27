@@ -1,32 +1,13 @@
 using Beacon.Core.GameFolders;
+using Beacon.Core.Utilities;
 using Beacon.Core.Versions;
 
 namespace Beacon.Core.Launching;
 
 internal static class GameFileLayout
 {
-    public static string? CombineUnder(string root, string relativePath)
-    {
-        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
-            return null;
-
-        try
-        {
-            var fullRoot = Path.GetFullPath(root);
-            var combined = Path.GetFullPath(
-                Path.Combine(fullRoot, relativePath.Replace('/', Path.DirectorySeparatorChar)));
-
-            return combined.StartsWith(
-                fullRoot + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase)
-                ? combined
-                : null;
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return null;
-        }
-    }
+    public static string? CombineUnder(string root, string relativePath) =>
+        PathUtility.CombineUnder(root, relativePath);
 
     public static string? NormalizeJarName(string? jar)
     {

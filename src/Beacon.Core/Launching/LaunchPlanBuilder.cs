@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Beacon.Core.Auth;
 using Beacon.Core.Build;
 using Beacon.Core.Configuration;
+using Beacon.Core.Files;
 using Beacon.Core.GameFolders;
 using Beacon.Core.Java;
 using Beacon.Core.Versions;
@@ -125,6 +126,12 @@ public sealed partial class LaunchPlanBuilder
         var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var assetIndexId = definition.AssetIndexId ?? definition.Assets;
+        if (!string.IsNullOrWhiteSpace(assetIndexId) && !GameFileLayout.IsSafeFileId(assetIndexId))
+        {
+            Warn($"资源索引 ID 无效，已忽略：{assetIndexId}");
+            assetIndexId = null;
+        }
+
         var assetIndexPath = string.IsNullOrWhiteSpace(assetIndexId)
             ? string.Empty
             : Path.Combine(assetsDirectory, "indexes", assetIndexId + ".json");
@@ -137,6 +144,32 @@ public sealed partial class LaunchPlanBuilder
         else if (!assetIndexExists)
         {
             Missing(assetIndexPath, "资源索引", definition.AssetIndexUrl);
+        }
+
+        LegacyAssetLayout? legacyAssets = null;
+        var gameAssetsDirectory = assetsDirectory;
+        if (assetIndexExists)
+        {
+            try
+            {
+                legacyAssets = LegacyAssetMapper.ReadLayout(
+                    assetIndexPath,
+                    assetsDirectory,
+                    gameDirectory,
+                    assetIndexId!);
+                foreach (var warning in legacyAssets.Warnings)
+                    Warn(warning);
+
+                // 1.6.x 的 ${game_assets} 必须指向 virtual 目录；
+                // 现代版本不会声明 virtual，保持 assets 根目录不变。
+                if (legacyAssets.VirtualDirectory is { } virtualDirectory)
+                    gameAssetsDirectory = virtualDirectory;
+            }
+            catch (Exception ex) when (ex is LegacyAssetException or IOException or
+                                           UnauthorizedAccessException)
+            {
+                Warn($"旧版资源信息读取失败，已按普通资源目录处理：{ex.Message}");
+            }
         }
 
         var loggingPath = ResolveLoggingPath(definition, assetsDirectory, Missing, Warn);
@@ -187,6 +220,7 @@ public sealed partial class LaunchPlanBuilder
             effectiveSettings,
             assetIndexId,
             assetsDirectory,
+            gameAssetsDirectory,
             gameDirectory,
             nativesDirectory,
             librariesDirectory,
@@ -213,7 +247,7 @@ public sealed partial class LaunchPlanBuilder
 
         if (missingFiles.Count > 0)
         {
-            Warn($"有 {missingFiles.Count} 个文件缺失；启动前需要补齐（M4 修复功能尚未实现）。");
+            Warn($"有 {missingFiles.Count} 个文件缺失；请在实例管理中运行修复后再启动。");
         }
 
         WarnIfClasspathMissing(classpath, Warn);
@@ -260,7 +294,8 @@ public sealed partial class LaunchPlanBuilder
             NativeJars: nativeJars,
             MissingFiles: missingFiles,
             Warnings: warnings,
-            CommandPreview: commandPreview);
+            CommandPreview: commandPreview,
+            LegacyAssets: legacyAssets);
     }
 
     private GlobalSettings LoadSettings()
@@ -283,6 +318,12 @@ public sealed partial class LaunchPlanBuilder
         if (string.IsNullOrWhiteSpace(definition.Logging.FileId))
         {
             warn("版本 JSON 声明了日志配置，但没有文件 ID。");
+            return null;
+        }
+
+        if (!GameFileLayout.IsSafeFileId(definition.Logging.FileId))
+        {
+            warn("日志配置的文件 ID 无效，已跳过。");
             return null;
         }
 
@@ -393,6 +434,7 @@ public sealed partial class LaunchPlanBuilder
         GlobalSettings settings,
         string? assetIndexId,
         string assetsDirectory,
+        string gameAssetsDirectory,
         string gameDirectory,
         string nativesDirectory,
         string librariesDirectory,
@@ -413,7 +455,7 @@ public sealed partial class LaunchPlanBuilder
             ["version_type"] = versionType ?? "release",
             ["game_directory"] = gameDirectory,
             ["assets_root"] = assetsDirectory,
-            ["game_assets"] = assetsDirectory,
+            ["game_assets"] = gameAssetsDirectory,
             ["assets_index_name"] = assetIndexId ?? string.Empty,
             ["natives_directory"] = nativesDirectory,
             ["library_directory"] = librariesDirectory,
@@ -534,7 +576,7 @@ public sealed partial class LaunchPlanBuilder
                 "--username", session.Name,
                 "--version", placeholders["version_name"],
                 "--gameDir", placeholders["game_directory"],
-                "--assetsDir", placeholders["assets_root"],
+                "--assetsDir", placeholders["game_assets"],
                 "--assetIndex", placeholders["assets_index_name"],
                 "--uuid", placeholders["auth_uuid"],
                 "--accessToken", session.AccessToken,

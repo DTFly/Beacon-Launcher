@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Beacon.Core.Utilities;
 
 namespace Beacon.Core.Versions;
 
@@ -7,8 +8,6 @@ public sealed class IsolationStore
 {
     public const string On = "on";
     public const string Off = "off";
-
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly string _file;
 
@@ -97,25 +96,11 @@ public sealed class IsolationStore
 
     private void Save(IReadOnlyDictionary<string, string> values)
     {
-        var directory = Path.GetDirectoryName(_file);
-        if (!string.IsNullOrWhiteSpace(directory))
-            Directory.CreateDirectory(directory);
-
         var json = JsonSerializer.Serialize(
             values.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
-            new JsonSerializerOptions { WriteIndented = true });
+            JsonDefaults.Indented);
 
-        var temp = _file + ".tmp";
-        try
-        {
-            File.WriteAllText(temp, json, Utf8NoBom);
-            File.Move(temp, _file, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp))
-                File.Delete(temp);
-        }
+        AtomicFile.WriteAllText(_file, json);
     }
 }

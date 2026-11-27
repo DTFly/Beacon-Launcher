@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Beacon.App.Features.Settings"
+             x:Class="Beacon.App.Features.Settings.SettingsPage"
+             x:DataType="vm:SettingsPageViewModel"
+             AutomationProperties.AutomationId="PageSettings">
+  <ScrollViewer Classes="panel-scroll" Background="Transparent">
+    <StackPanel Margin="0,0,72,12"
+                Spacing="14"
+                MaxWidth="760"
+                HorizontalAlignment="Left">
+      <StackPanel Spacing="4">
+        <TextBlock Text="设置"
+                   FontSize="20"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource PrimaryTextBrush}" />
+        <TextBlock Text="启动器选项与更新。"
+                   FontSize="11"
+                   Foreground="{DynamicResource SecondaryTextBrush}" />
+      </StackPanel>
+
+      <Border Classes="panel" Padding="18">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="3">
+              <TextBlock Text="启动器更新"
+                         FontSize="14"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource PrimaryTextBrush}" />
+              <TextBlock Text="检查并安装 Beacon Launcher 的新版本。"
+                         FontSize="11"
+                         Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
+
+            <Button Grid.Column="1"
+                    Height="32"
+                    Padding="14,0"
+                    VerticalAlignment="Center"
+                    Theme="{StaticResource CompactSecondaryButtonTheme}"
+                    Content="检查更新"
+                    Command="{Binding Updates.CheckCommand}"
+                    IsEnabled="{Binding Updates.CanCheck}"
+                    AutomationProperties.Name="检查更新"
+                    AutomationProperties.AutomationId="SettingsCheckUpdateButton" />
+          </Grid>
+
+          <Border Height="1" Background="{DynamicResource DividerBrush}" />
+
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Text="当前版本"
+                       FontSize="11"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+            <TextBlock Grid.Column="1"
+                       Text="{Binding Updates.CurrentVersionText}"
+                       HorizontalAlignment="Right"
+                       FontSize="11"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource PrimaryTextBrush}" />
+          </Grid>
+
+          <TextBlock Text="{Binding Updates.StatusText}"
+                     FontSize="11"
+                     Foreground="{DynamicResource SecondaryTextBrush}"
+                     TextWrapping="Wrap"
+                     AutomationProperties.AutomationId="SettingsUpdateStatus" />
+
+          <StackPanel Spacing="10"
+                      IsVisible="{Binding Updates.HasAvailableUpdate}">
+            <TextBlock Text="{Binding Updates.PromptVersionText}"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource AccentBrush}"
+                       TextWrapping="Wrap" />
+
+            <ScrollViewer MaxHeight="160"
+                          Classes="panel-scroll"
+                          IsVisible="{Binding Updates.HasReleaseNotes}">
+              <TextBlock Text="{Binding Updates.ReleaseNotes}"
+                         FontSize="11"
+                         LineHeight="18"
+                         Foreground="{DynamicResource SecondaryTextBrush}"
+                         TextWrapping="Wrap" />
+            </ScrollViewer>
+
+            <StackPanel Orientation="Horizontal"
+                        Spacing="12"
+                        VerticalAlignment="Center">
+              <Button Width="140"
+                      Height="36"
+                      Theme="{StaticResource PrimaryActionButtonTheme}"
+                      Content="{Binding Updates.DownloadButtonText}"
+                      Command="{Binding Updates.DownloadAndInstallCommand}"
+                      IsEnabled="{Binding Updates.CanDownload}"
+                      AutomationProperties.Name="下载并更新"
+                      AutomationProperties.AutomationId="SettingsDownloadUpdateButton" />
+
+              <TextBlock Text="{Binding Updates.ProgressText}"
+                         IsVisible="{Binding Updates.ShowPromptProgress}"
+                         VerticalAlignment="Center"
+                         FontSize="10"
+                         Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
+          </StackPanel>
+
+          <TextBlock Text="{Binding Updates.ErrorText}"
+                     IsVisible="{Binding Updates.HasError}"
+                     FontSize="10"
+                     Foreground="{DynamicResource ErrorTextBrush}"
+                     TextWrapping="Wrap" />
+
+          <TextBlock Text="{Binding Updates.SupportHint}"
+                     IsVisible="{Binding Updates.ShowSupportHint}"
+                     FontSize="10"
+                     Foreground="{DynamicResource MutedTextBrush}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

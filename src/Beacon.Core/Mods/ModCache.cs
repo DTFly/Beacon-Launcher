@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
+using Beacon.Core.Utilities;
 
 namespace Beacon.Core.Mods;
 
@@ -12,8 +11,6 @@ public sealed class ModCache
 {
     private const int MaxMemoryEntries = 256;
     private const int MaxMemoryPayloadBytes = 512 * 1024;
-    private static readonly JsonSerializerOptions SerializerOptions =
-        new(JsonSerializerDefaults.Web);
 
     private readonly string? _directory;
     private readonly ConcurrentDictionary<string, MemoryEntry> _memory =
@@ -102,7 +99,7 @@ public sealed class ModCache
         byte[] payload;
         try
         {
-            payload = JsonSerializer.SerializeToUtf8Bytes(value, SerializerOptions);
+            payload = JsonSerializer.SerializeToUtf8Bytes(value, JsonDefaults.Web);
         }
         catch
         {
@@ -126,11 +123,9 @@ public sealed class ModCache
             await _diskGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var temp = path + ".tmp";
-                await File
-                    .WriteAllBytesAsync(temp, bytes, cancellationToken)
+                await AtomicFile
+                    .WriteAllBytesAsync(path, bytes, cancellationToken)
                     .ConfigureAwait(false);
-                File.Move(temp, path, overwrite: true);
             }
             finally
             {
@@ -151,7 +146,7 @@ public sealed class ModCache
     {
         try
         {
-            return JsonSerializer.Deserialize<T>(payload, SerializerOptions);
+            return JsonSerializer.Deserialize<T>(payload, JsonDefaults.Web);
         }
         catch
         {
@@ -203,8 +198,7 @@ public sealed class ModCache
 
     private string PathFor(string key)
     {
-        var hash = Convert.ToHexString(
-            SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        var hash = Hashing.Sha256Hex(key);
         var prefix = new string(
             key.TakeWhile(char.IsLetterOrDigit).Take(12).ToArray());
         if (prefix.Length == 0)

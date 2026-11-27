@@ -26,7 +26,7 @@ public sealed class GameLauncherTests
                 cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("缺少 1 个文件", error.Message);
-        Assert.Contains("M4", error.Message);
+        Assert.Contains("修复", error.Message);
     }
 
     [Fact]

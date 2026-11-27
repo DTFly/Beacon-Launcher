@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Beacon.Core.Utilities;
 
 namespace Beacon.Core.Configuration;
 
@@ -15,15 +16,10 @@ internal sealed class WindowSizeSettings
 /// </summary>
 public sealed class LauncherWindowSizeStore
 {
-    public const double MinWidth = 800;
-    public const double MinHeight = 520;
+    public const double MinWidth = 960;
+    public const double MinHeight = 640;
     public const double MaxWidth = 7680;
     public const double MaxHeight = 4320;
-
-    private static readonly JsonSerializerOptions LegacyJsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
 
     private readonly ConfigService _configService;
     private readonly string _legacyPath;
@@ -107,7 +103,7 @@ public sealed class LauncherWindowSizeStore
         try
         {
             var json = File.ReadAllText(_legacyPath);
-            var settings = JsonSerializer.Deserialize<WindowSizeSettings>(json, LegacyJsonOptions);
+            var settings = JsonSerializer.Deserialize<WindowSizeSettings>(json, JsonDefaults.CaseInsensitive);
             if (settings is null || !IsValid(settings.Width) || !IsValid(settings.Height))
                 return false;
 

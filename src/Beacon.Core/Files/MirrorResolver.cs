@@ -125,7 +125,9 @@ public static class MirrorResolver
         if (string.Equals(host, BmclapiHost, StringComparison.OrdinalIgnoreCase) ||
             host.Contains("bmclapi", StringComparison.OrdinalIgnoreCase) ||
             host.Contains("bmcl-api", StringComparison.OrdinalIgnoreCase) ||
-            host.EndsWith(".bangbang93.com", StringComparison.OrdinalIgnoreCase))
+            host.EndsWith(".bangbang93.com", StringComparison.OrdinalIgnoreCase) ||
+            (host.StartsWith("bmcl-", StringComparison.OrdinalIgnoreCase) &&
+             host.EndsWith(".moiu.cn", StringComparison.OrdinalIgnoreCase)))
         {
             return true;
         }

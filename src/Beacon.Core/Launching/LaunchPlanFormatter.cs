@@ -26,6 +26,10 @@ public static class LaunchPlanFormatter
         builder.AppendLine($"资源目录: {plan.AssetsDirectory}");
         builder.AppendLine(
             $"资源索引: {plan.AssetIndexId ?? "无"} -> {plan.AssetIndexPath}（{(plan.AssetIndexExists ? "存在" : "缺失")}）");
+        if (plan.LegacyAssets?.VirtualDirectory is { } virtualDirectory)
+            builder.AppendLine($"旧版资源目录（virtual）: {virtualDirectory}");
+        if (plan.LegacyAssets?.ResourcesDirectory is { } resourcesDirectory)
+            builder.AppendLine($"旧版资源目录（resources）: {resourcesDirectory}");
         builder.AppendLine($"Natives 目录: {plan.NativesDirectory}");
         builder.AppendLine($"主类: {plan.MainClass}");
         builder.AppendLine($"内存: -Xms{plan.MemoryMinMb}M -Xmx{plan.MemoryMaxMb}M");

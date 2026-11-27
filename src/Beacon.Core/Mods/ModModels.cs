@@ -6,17 +6,6 @@ public enum ModSource
     Modrinth,
 }
 
-public enum ModSort
-{
-    Default,
-    Popular,
-    Updated,
-    Downloads,
-    Name,
-    Relevance,
-    Newest,
-}
-
 public sealed record ModProject(
     ModSource Source,
     string Id,
@@ -52,12 +41,10 @@ public sealed record ModFile(
     };
 }
 
-public sealed record ModCategory(string Id, string Name);
-
-public sealed record ModSearchResult(
-    IReadOnlyList<ModProject> Projects,
-    int TotalCount);
-
 public sealed record ModFilePage(
     IReadOnlyList<ModFile> Files,
+    int TotalCount);
+
+public sealed record ModSearchPage(
+    IReadOnlyList<ModProject> Projects,
     int TotalCount);

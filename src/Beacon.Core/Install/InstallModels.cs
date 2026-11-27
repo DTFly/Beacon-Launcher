@@ -16,6 +16,16 @@ public sealed class InstallException : Exception
     }
 }
 
+public enum MinecraftVersionKind
+{
+    Release,
+    Snapshot,
+    AprilFools,
+    OldBeta,
+    OldAlpha,
+    Unknown,
+}
+
 public sealed record MinecraftVersionInfo(
     string Id,
     string Type,
@@ -25,6 +35,31 @@ public sealed record MinecraftVersionInfo(
     DateTimeOffset ReleaseTime)
 {
     public bool IsRelease => string.Equals(Type, "release", StringComparison.OrdinalIgnoreCase);
+
+    public MinecraftVersionKind Kind
+    {
+        get
+        {
+            if (IsRelease)
+                return MinecraftVersionKind.Release;
+
+            if (string.Equals(Type, "old_beta", StringComparison.OrdinalIgnoreCase))
+                return MinecraftVersionKind.OldBeta;
+
+            if (string.Equals(Type, "old_alpha", StringComparison.OrdinalIgnoreCase))
+                return MinecraftVersionKind.OldAlpha;
+
+            if (string.Equals(Type, "snapshot", StringComparison.OrdinalIgnoreCase))
+            {
+                var releaseDate = ReleaseTime.ToOffset(TimeSpan.FromHours(8));
+                return releaseDate.Month == 4 && releaseDate.Day == 1
+                    ? MinecraftVersionKind.AprilFools
+                    : MinecraftVersionKind.Snapshot;
+            }
+
+            return MinecraftVersionKind.Unknown;
+        }
+    }
 }
 
 public sealed record LoaderVersionInfo(

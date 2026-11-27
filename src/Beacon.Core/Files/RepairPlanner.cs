@@ -20,6 +20,7 @@ public sealed record RepairPlan(
     string FolderId,
     string FolderName,
     string FolderPath,
+    string GameDirectory,
     string VersionName,
     string AssetsDirectory,
     string LibrariesDirectory,
@@ -94,6 +95,10 @@ public sealed class RepairPlanner
         var definition = new VersionRepository(folder.Path).Load(summary);
         var assetsDirectory = Path.GetFullPath(Path.Combine(folder.Path, "assets"));
         var librariesDirectory = Path.GetFullPath(Path.Combine(folder.Path, "libraries"));
+        var versionDirectory = Path.GetFullPath(
+            Path.Combine(folder.Path, "versions", summary.FolderName));
+        var gameDirectory = Path.GetFullPath(
+            summary.Isolated ? versionDirectory : folder.Path);
 
         var items = new List<RepairItem>();
         var issues = new List<RepairIssue>();
@@ -221,6 +226,7 @@ public sealed class RepairPlanner
             FolderId: folder.Id,
             FolderName: folder.Name,
             FolderPath: folder.Path,
+            GameDirectory: gameDirectory,
             VersionName: summary.FolderName,
             AssetsDirectory: assetsDirectory,
             LibrariesDirectory: librariesDirectory,
@@ -536,18 +542,6 @@ public sealed class RepairPlanner
                 objects.ValueKind != JsonValueKind.Object)
             {
                 throw new RepairException($"资源索引格式无效：{plan.AssetIndex.Path}");
-            }
-
-            if (root.TryGetProperty("virtual", out var virtualElement) &&
-                virtualElement.ValueKind == JsonValueKind.True)
-            {
-                warnings.Add("资源索引声明了 virtual；旧版资源目录映射尚未实现（M7 处理）。");
-            }
-
-            if (root.TryGetProperty("map_to_resources", out var mapElement) &&
-                mapElement.ValueKind == JsonValueKind.True)
-            {
-                warnings.Add("资源索引声明了 map_to_resources；旧版资源目录映射尚未实现（M7 处理）。");
             }
 
             foreach (var entry in objects.EnumerateObject())

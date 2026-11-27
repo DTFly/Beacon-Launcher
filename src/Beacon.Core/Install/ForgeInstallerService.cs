@@ -960,24 +960,8 @@ internal sealed class ForgeInstallerService
             : element.EnumerateArray().Select(item => item.Clone()).ToList();
     }
 
-    private static void ExtractEntry(ZipArchiveEntry entry, string destination)
-    {
-        var directory = Path.GetDirectoryName(destination);
-        if (!string.IsNullOrWhiteSpace(directory))
-            Directory.CreateDirectory(directory);
-
-        var temp = destination + ".beacon-" + Guid.NewGuid().ToString("N")[..8] + ".tmp";
-        try
-        {
-            entry.ExtractToFile(temp, overwrite: true);
-            File.Move(temp, destination, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp))
-                File.Delete(temp);
-        }
-    }
+    private static void ExtractEntry(ZipArchiveEntry entry, string destination) =>
+        AtomicFile.Write(destination, temp => entry.ExtractToFile(temp, overwrite: true));
 
     private static string TrimEntryName(string value) => value.TrimStart('/');
 

@@ -3,6 +3,8 @@ param(
     [string]$Configuration = "Debug"
 )
 
+# Unit tests only. Do not add repeated UI window-size/resize/drag checks here;
+# once window behavior has passed, it must not be re-tested.
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Beacon.Core.Configuration;
+using Beacon.Core.Utilities;
 
 namespace Beacon.Core.Auth;
 
@@ -17,7 +18,6 @@ public class AccountException : Exception
 
 public sealed class AccountService
 {
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private readonly BlPaths _paths;
 
     public AccountService(BlPaths paths)
@@ -153,8 +153,7 @@ public sealed class AccountService
             ? parsed.ToString("D")
             : OfflineUuid.ComputeString(name);
 
-        var token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))
-            .ToLowerInvariant();
+        var token = Hashing.RandomHex(16).ToLowerInvariant();
 
         return new LaunchSession(name, uuid, token);
     }
@@ -239,19 +238,8 @@ public sealed class AccountService
         _paths.EnsureCreated();
 
         var json = JsonSerializer.Serialize(accounts, AccountsJsonContext.Default.AccountsFile);
-        var tempFile = _paths.AccountsFile + ".tmp";
-
-        try
-        {
-            File.WriteAllText(tempFile, json, Utf8NoBom);
-            File.Move(tempFile, _paths.AccountsFile, overwrite: true);
-            TryDelete(_paths.AccountsFile + ".bak");
-        }
-        finally
-        {
-            if (File.Exists(tempFile))
-                File.Delete(tempFile);
-        }
+        AtomicFile.WriteAllText(_paths.AccountsFile, json);
+        TryDelete(_paths.AccountsFile + ".bak");
     }
 
     private static void TryDelete(string path)

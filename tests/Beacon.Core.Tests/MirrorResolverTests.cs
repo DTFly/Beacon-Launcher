@@ -135,6 +135,17 @@ public sealed class MirrorResolverTests
         Assert.Same(signed, MirrorResolver.ValidateRedirect(origin, signed));
     }
 
+    [Theory]
+    [InlineData("bmcl-eo.moiu.cn")]
+    [InlineData("bmcl-cn.moiu.cn")]
+    public void Redirects_from_bmclapi_may_follow_its_cdn_nodes(string host)
+    {
+        var origin = new Uri("https://bmclapi2.bangbang93.com/v1/packages/hash/26.3.json");
+        var redirected = new Uri($"https://{host}/v1/packages/hash/26.3.json");
+
+        Assert.Same(redirected, MirrorResolver.ValidateRedirect(origin, redirected));
+    }
+
     [Fact]
     public void Redirects_from_other_hosts_still_require_the_allowlist()
     {
