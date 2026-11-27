@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using Beacon.Core.Updates;
@@ -17,8 +18,7 @@ internal static class UpdateApplier
     public const string Verb = "--apply-update";
 
     private const int ParentWaitMilliseconds = 60_000;
-    private const int LockAttempts = 20;
-    private static readonly TimeSpan LockRetryDelay = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan UpdateMutexWait = TimeSpan.FromSeconds(30);
 
     public static bool TryHandle(string[] args, out int exitCode)
     {
@@ -56,25 +56,38 @@ internal static class UpdateApplier
             if (int.TryParse(args[1], out var parentPid) && parentPid > 0)
                 WaitForParent(parentPid);
 
-            using var updateLock = AcquireLock(targetExe);
-
-            UpdateFileSwap.Apply(targetExe, newExe);
-            Log(logPath, "文件替换完成，正在启动新版本。");
-
-            var workingDirectory = Path.GetDirectoryName(targetExe) ?? AppContext.BaseDirectory;
-            if (!TryStart(targetExe, workingDirectory))
+            using var updateMutex = AcquireUpdateMutex(targetExe);
+            try
             {
-                if (UpdateFileSwap.TryRestore(targetExe) &&
-                    TryStart(targetExe, workingDirectory))
+                UpdateFileSwap.Apply(targetExe, newExe);
+                Log(logPath, "文件替换完成，正在启动新版本。");
+
+                var workingDirectory = Path.GetDirectoryName(targetExe) ?? AppContext.BaseDirectory;
+                if (!TryStart(targetExe, workingDirectory))
                 {
-                    throw new UpdateException("新版本启动失败，已恢复旧版本。");
+                    if (UpdateFileSwap.TryRestore(targetExe) &&
+                        TryStart(targetExe, workingDirectory))
+                    {
+                        throw new UpdateException("新版本启动失败，已恢复旧版本。");
+                    }
+
+                    throw new UpdateException("新版本启动失败，且无法恢复旧版本。");
                 }
 
-                throw new UpdateException("新版本启动失败，且无法恢复旧版本。");
+                Log(logPath, "新版本已启动。");
+                return 0;
             }
-
-            Log(logPath, "新版本已启动。");
-            return 0;
+            finally
+            {
+                try
+                {
+                    updateMutex.ReleaseMutex();
+                }
+                catch (ApplicationException)
+                {
+                    // 已释放或未持有，无需处理。
+                }
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -100,27 +113,46 @@ internal static class UpdateApplier
         }
     }
 
-    private static FileStream AcquireLock(string targetExe)
+    /// <summary>
+    /// 用命名互斥量保证同一个启动器路径同时只有一个更新器。
+    /// 互斥量是内核对象，不会在 exe 旁边留下锁文件。
+    /// </summary>
+    private static Mutex AcquireUpdateMutex(string targetExe)
     {
-        var path = targetExe + ".update.lock";
+        var name = CreateUpdateMutexName(targetExe);
+        var mutex = new Mutex(initiallyOwned: false, name);
 
-        for (var attempt = 1; ; attempt++)
+        try
         {
+            bool acquired;
             try
             {
-                return new FileStream(
-                    path,
-                    FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite,
-                    FileShare.None);
+                acquired = mutex.WaitOne(UpdateMutexWait);
             }
-            catch (Exception ex) when (
-                attempt < LockAttempts &&
-                ex is IOException or UnauthorizedAccessException)
+            catch (AbandonedMutexException)
             {
-                Thread.Sleep(LockRetryDelay);
+                // 上一个更新器异常退出；互斥量已归当前线程所有。
+                acquired = true;
             }
+
+            if (!acquired)
+                throw new UpdateException("另一个更新进程正在运行，请稍后再试。");
+
+            return mutex;
         }
+        catch
+        {
+            mutex.Dispose();
+            throw;
+        }
+    }
+
+    private static string CreateUpdateMutexName(string targetExe)
+    {
+        var normalized = Path.GetFullPath(targetExe).ToUpperInvariant();
+        var hash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))[..16];
+        return $@"Local\BeaconLauncher.Update.{hash}";
     }
 
     private static bool TryStart(string path, string workingDirectory)

@@ -149,8 +149,10 @@ public sealed class UpdateTests
         Assert.Equal("old", File.ReadAllText(target + UpdateFileSwap.BackupSuffix));
         Assert.False(File.Exists(update));
 
+        File.WriteAllText(target + ".update.lock", string.Empty);
         UpdateFileSwap.TryCleanupBackup(target);
         Assert.False(File.Exists(target + UpdateFileSwap.BackupSuffix));
+        Assert.False(File.Exists(target + ".update.lock"));
     }
 
     [Fact]

@@ -89,6 +89,9 @@ public static class UpdateFileSwap
         {
             DeleteWithRetry(targetExe + BackupSuffix);
             DeleteWithRetry(targetExe + ".failed");
+
+            // 旧版本更新器使用的锁文件；新版改为命名互斥量，不再产生该文件。
+            DeleteWithRetry(targetExe + ".update.lock");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
