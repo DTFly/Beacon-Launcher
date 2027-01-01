@@ -236,14 +236,14 @@ internal fun AccountPanel(
                     label = { Text("认证服务器") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 BeaconTextField(
                     value = email,
                     onValueChange = { email = it },
                     label = { Text("邮箱") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 BeaconTextField(
                     value = password,
                     onValueChange = { password = it },
