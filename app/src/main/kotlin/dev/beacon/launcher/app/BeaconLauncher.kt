@@ -7,6 +7,7 @@ import androidx.compose.ui.awt.SwingWindow
 import androidx.compose.ui.window.application
 import dev.beacon.launcher.app.startup.PortableDataLayout
 import dev.beacon.launcher.app.startup.StartupOptionsResolver
+import dev.beacon.launcher.app.startup.WindowsSingleInstanceGuard
 import dev.beacon.launcher.app.runtime.LauncherRuntime
 import dev.beacon.launcher.app.ui.BeaconApp
 import dev.beacon.launcher.app.ui.design.BeaconColors
@@ -27,32 +28,46 @@ import javax.swing.WindowConstants
 import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
-    configureComposeRendering()
-    try {
-        val options = StartupOptionsResolver.resolve(args)
-        PortableDataLayout.prepare(options)
-
-        WindowShellConfigStore(SplitLauncherConfigFile(options.configDirectory)).use { configStore ->
-            val savedSize = configStore.loadWindowSettings()
-            val initialBounds = WindowGeometry.centeredBounds(
-                width = savedSize.width,
-                height = savedSize.height,
-                workArea = WindowDisplay.primaryWorkArea(),
-            )
-            val runtime = LauncherRuntime(options, configStore)
-            try {
-                runtime.start()
-                runWindowShell(initialBounds, configStore, runtime)
-            } finally {
-                runtime.close()
-            }
-        }
+    val instanceGuard = try {
+        WindowsSingleInstanceGuard.tryAcquire()
     } catch (cause: Exception) {
         System.err.println("Beacon Launcher failed to start: ${cause.message ?: cause::class.java.simpleName}")
         exitProcess(1)
     }
+    if (instanceGuard == null) {
+        WindowsSingleInstanceGuard.activateExistingWindow()
+        exitProcess(0)
+    }
 
-    exitProcess(0)
+    var exitCode = 0
+    try {
+        configureComposeRendering()
+        instanceGuard.use {
+            val options = StartupOptionsResolver.resolve(args)
+            PortableDataLayout.prepare(options)
+
+            WindowShellConfigStore(SplitLauncherConfigFile(options.configDirectory)).use { configStore ->
+                val savedSize = configStore.loadWindowSettings()
+                val initialBounds = WindowGeometry.centeredBounds(
+                    width = savedSize.width,
+                    height = savedSize.height,
+                    workArea = WindowDisplay.primaryWorkArea(),
+                )
+                val runtime = LauncherRuntime(options, configStore)
+                try {
+                    runtime.start()
+                    runWindowShell(initialBounds, configStore, runtime)
+                } finally {
+                    runtime.close()
+                }
+            }
+        }
+    } catch (cause: Exception) {
+        System.err.println("Beacon Launcher failed to start: ${cause.message ?: cause::class.java.simpleName}")
+        exitCode = 1
+    }
+
+    exitProcess(exitCode)
 }
 
 private fun configureComposeRendering() {
@@ -77,7 +92,7 @@ private fun runWindowShell(
         SwingWindow(
             create = {
                 ComposeWindow().apply {
-                    title = "Beacon Launcher"
+                    title = BeaconApplicationIdentity.NAME
                     defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
                     isUndecorated = true
                     isTransparent = false
