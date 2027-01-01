@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,11 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.beacon.launcher.app.state.AccountOperationState
-import dev.beacon.launcher.app.ui.design.BeaconColors
-import dev.beacon.launcher.app.ui.design.BeaconShapes
 import dev.beacon.launcher.app.ui.component.BeaconButton
 import dev.beacon.launcher.app.ui.component.BeaconButtonStyle
+import dev.beacon.launcher.app.ui.component.BeaconTextField
 import dev.beacon.launcher.app.ui.component.beaconClickableSurface
+import dev.beacon.launcher.app.ui.design.BeaconColors
 import dev.beacon.launcher.core.domain.account.ThirdPartyLoginRequest
 import dev.beacon.launcher.core.model.account.AccountSummary
 import java.awt.Desktop
@@ -213,12 +212,10 @@ internal fun AccountPanel(
             }
 
             LoginMethod.OFFLINE -> {
-                OutlinedTextField(
+                BeaconTextField(
                     value = offlineName,
                     onValueChange = { offlineName = it },
                     label = { Text("离线用户名") },
-                    singleLine = true,
-                    shape = BeaconShapes.Rounded,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -233,31 +230,25 @@ internal fun AccountPanel(
             }
 
             LoginMethod.THIRD_PARTY -> {
-                OutlinedTextField(
+                BeaconTextField(
                     value = server,
                     onValueChange = { server = it },
                     label = { Text("认证服务器") },
-                    singleLine = true,
-                    shape = BeaconShapes.Rounded,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(
+                BeaconTextField(
                     value = email,
                     onValueChange = { email = it },
                     label = { Text("邮箱") },
-                    singleLine = true,
-                    shape = BeaconShapes.Rounded,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(
+                BeaconTextField(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("密码") },
-                    singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    shape = BeaconShapes.Rounded,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))

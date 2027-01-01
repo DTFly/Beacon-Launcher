@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,12 +23,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.beacon.launcher.app.ui.component.BeaconCard
+import dev.beacon.launcher.app.ui.component.BeaconTextField
 import dev.beacon.launcher.app.ui.component.SectionNavigationCard
 import dev.beacon.launcher.app.ui.component.SectionNavigationItem
-import dev.beacon.launcher.app.ui.component.BeaconCard
 import dev.beacon.launcher.app.ui.component.beaconClickableSurface
 import dev.beacon.launcher.app.ui.design.BeaconColors
-import dev.beacon.launcher.app.ui.design.BeaconShapes
 import dev.beacon.launcher.core.model.config.InstanceSettings
 import dev.beacon.launcher.core.model.config.MAX_MEMORY_MEGABYTES
 import dev.beacon.launcher.core.model.config.MIN_MEMORY_MEGABYTES
@@ -109,7 +108,7 @@ private fun InstanceSettingsContent(
     }
 
     Column(modifier = Modifier.width(420.dp)) {
-        OutlinedTextField(
+        BeaconTextField(
             value = memoryText,
             onValueChange = { value ->
                 memoryText = value
@@ -120,30 +119,24 @@ private fun InstanceSettingsContent(
                     }
             },
             label = { Text("内存（MB）") },
-            singleLine = true,
-            shape = BeaconShapes.Rounded,
             modifier = Modifier.width(420.dp),
         )
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
+        BeaconTextField(
             value = settings.javaPath.orEmpty(),
             onValueChange = { value ->
                 onSettingsChanged(settings.copy(javaPath = value.ifBlank { null }))
             },
             label = { Text("Java 路径") },
-            singleLine = true,
-            shape = BeaconShapes.Rounded,
             modifier = Modifier.width(420.dp),
         )
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
+        BeaconTextField(
             value = settings.autoJoinServer.orEmpty(),
             onValueChange = { value ->
                 onSettingsChanged(settings.copy(autoJoinServer = value.ifBlank { null }))
             },
             label = { Text("自动进入服务器") },
-            singleLine = true,
-            shape = BeaconShapes.Rounded,
             modifier = Modifier.width(420.dp),
         )
         Spacer(modifier = Modifier.height(8.dp))
