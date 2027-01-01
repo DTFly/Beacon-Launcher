@@ -1,6 +1,6 @@
 package dev.beacon.launcher.infrastructure.launch
 
-internal fun minecraftDownloadSources(originalUrl: String): List<String> {
+fun minecraftDownloadSources(originalUrl: String): List<String> {
     val mirror = MIRROR_RULES.firstNotNullOfOrNull { rule ->
         originalUrl.takeIf { it.startsWith(rule.officialPrefix) }?.let { url ->
             rule.mirrorPrefix + url.removePrefix(rule.officialPrefix)
@@ -27,6 +27,14 @@ private val MIRROR_RULES = listOf(
     ),
     MirrorRule(
         officialPrefix = "https://piston-data.mojang.com/",
+        mirrorPrefix = BMCLAPI_ROOT,
+    ),
+    MirrorRule(
+        officialPrefix = "https://piston-meta.mojang.com/",
+        mirrorPrefix = BMCLAPI_ROOT,
+    ),
+    MirrorRule(
+        officialPrefix = "https://launchermeta.mojang.com/",
         mirrorPrefix = BMCLAPI_ROOT,
     ),
     MirrorRule(

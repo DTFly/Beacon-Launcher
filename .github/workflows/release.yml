@@ -37,28 +37,35 @@ jobs:
         shell: pwsh
         env:
           RELEASE_MICROSOFT_CLIENT_ID: ${{ secrets.BEACON_MICROSOFT_CLIENT_ID }}
+          RELEASE_CURSEFORGE_API_KEY: ${{ secrets.BEACON_CURSEFORGE_API_KEY }}
         run: |
           $ErrorActionPreference = "Stop"
 
           if ($env:GITHUB_REF_NAME -notmatch '^v[0-9A-Za-z][0-9A-Za-z._-]*$') {
               throw "Release tags must start with v and contain only letters, digits, dots, underscores or hyphens."
           }
-          if ([string]::IsNullOrWhiteSpace($env:RELEASE_MICROSOFT_CLIENT_ID)) {
-              throw "GitHub Actions secret BEACON_MICROSOFT_CLIENT_ID is missing."
-          }
-
-          & git grep --fixed-strings --quiet -e $env:RELEASE_MICROSOFT_CLIENT_ID HEAD --
-          if ($LASTEXITCODE -eq 0) {
-              throw "BEACON_MICROSOFT_CLIENT_ID is present in committed source."
-          }
-          if ($LASTEXITCODE -ne 1) {
-              throw "Unable to verify that BEACON_MICROSOFT_CLIENT_ID is absent from committed source."
+          $requiredSecrets = @(
+              @{ Name = "BEACON_MICROSOFT_CLIENT_ID"; Value = $env:RELEASE_MICROSOFT_CLIENT_ID },
+              @{ Name = "BEACON_CURSEFORGE_API_KEY"; Value = $env:RELEASE_CURSEFORGE_API_KEY }
+          )
+          foreach ($secret in $requiredSecrets) {
+              if ([string]::IsNullOrWhiteSpace($secret.Value)) {
+                  throw "GitHub Actions secret $($secret.Name) is missing."
+              }
+              & git grep --fixed-strings --quiet -e $secret.Value HEAD --
+              if ($LASTEXITCODE -eq 0) {
+                  throw "$($secret.Name) is present in committed source."
+              }
+              if ($LASTEXITCODE -ne 1) {
+                  throw "Unable to verify that $($secret.Name) is absent from committed source."
+              }
           }
 
       - name: Run tests
         shell: pwsh
         env:
           BEACON_MICROSOFT_CLIENT_ID: ${{ secrets.BEACON_MICROSOFT_CLIENT_ID }}
+          BEACON_CURSEFORGE_API_KEY: ${{ secrets.BEACON_CURSEFORGE_API_KEY }}
         run: |
           $ErrorActionPreference = "Stop"
           & .\gradlew.bat test --no-daemon --console=plain
@@ -70,6 +77,7 @@ jobs:
         shell: pwsh
         env:
           BEACON_MICROSOFT_CLIENT_ID: ${{ secrets.BEACON_MICROSOFT_CLIENT_ID }}
+          BEACON_CURSEFORGE_API_KEY: ${{ secrets.BEACON_CURSEFORGE_API_KEY }}
         run: |
           $ErrorActionPreference = "Stop"
           & .\packaging\windows\build-portable.ps1

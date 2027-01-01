@@ -36,6 +36,7 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":infrastructure:configuration"))
     implementation(project(":infrastructure:accounts"))
+    implementation(project(":infrastructure:catalog"))
     implementation(project(":infrastructure:download"))
     implementation(project(":infrastructure:launch"))
     implementation(project(":infrastructure:minecraft"))
@@ -77,48 +78,65 @@ val configuredMicrosoftClientId = providers.gradleProperty("beacon.microsoft.cli
     .orElse(providers.environmentVariable("BEACON_MICROSOFT_CLIENT_ID"))
     .orElse(localProperties.getProperty("beacon.microsoft.clientId", ""))
     .get()
-val generatedMicrosoftConfigDirectory = layout.buildDirectory.dir(
-    "generated/source/microsoftClient/kotlin/dev/beacon/launcher/app/config",
+val configuredCurseForgeApiKey = providers.gradleProperty("beacon.curseforge.apiKey")
+    .orElse(providers.environmentVariable("BEACON_CURSEFORGE_API_KEY"))
+    .orElse(localProperties.getProperty("beacon.curseforge.apiKey", ""))
+    .get()
+val generatedRuntimeConfigDirectory = layout.buildDirectory.dir(
+    "generated/source/runtimeConfig/kotlin/dev/beacon/launcher/app/config",
 )
-abstract class GenerateMicrosoftClientConfig : DefaultTask() {
+abstract class GenerateRuntimeConfiguration : DefaultTask() {
     @get:Input
     abstract val microsoftClientId: Property<String>
+
+    @get:Input
+    abstract val curseForgeApiKey: Property<String>
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
     fun generate() {
-        val escaped = microsoftClientId.get()
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("$", "\\$")
-        outputDirectory.get()
-            .file("MicrosoftClientConfiguration.kt")
-            .asFile
-            .writeText(
-                """
-                package dev.beacon.launcher.app.config
+        val directory = outputDirectory.get().asFile
+        directory.mkdirs()
+        directory.resolve("MicrosoftClientConfiguration.kt").writeText(
+            """
+            package dev.beacon.launcher.app.config
 
-                internal object MicrosoftClientConfiguration {
-                    const val CLIENT_ID: String = "$escaped"
-                }
-                """.trimIndent() + "\n",
-                Charsets.UTF_8,
-            )
+            internal object MicrosoftClientConfiguration {
+                const val CLIENT_ID: String = "${microsoftClientId.get().escapedForKotlin()}"
+            }
+            """.trimIndent() + "\n",
+            Charsets.UTF_8,
+        )
+        directory.resolve("ContentProviderConfiguration.kt").writeText(
+            """
+            package dev.beacon.launcher.app.config
+
+            internal object ContentProviderConfiguration {
+                const val CURSEFORGE_API_KEY: String = "${curseForgeApiKey.get().escapedForKotlin()}"
+            }
+            """.trimIndent() + "\n",
+            Charsets.UTF_8,
+        )
     }
+
+    private fun String.escapedForKotlin(): String = replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("$", "\\$")
 }
-val generateMicrosoftClientConfig = tasks.register<GenerateMicrosoftClientConfig>(
-    "generateMicrosoftClientConfig",
+val generateRuntimeConfiguration = tasks.register<GenerateRuntimeConfiguration>(
+    "generateRuntimeConfiguration",
 ) {
     microsoftClientId.set(configuredMicrosoftClientId)
-    outputDirectory.set(generatedMicrosoftConfigDirectory)
+    curseForgeApiKey.set(configuredCurseForgeApiKey)
+    outputDirectory.set(generatedRuntimeConfigDirectory)
 }
 kotlin.sourceSets.named("main") {
-    kotlin.srcDir(generatedMicrosoftConfigDirectory)
+    kotlin.srcDir(generatedRuntimeConfigDirectory)
 }
 tasks.named("compileKotlin") {
-    dependsOn(generateMicrosoftClientConfig)
+    dependsOn(generateRuntimeConfiguration)
 }
 
 private fun Configuration.portableArtifactDescriptors(): Provider<List<String>> =

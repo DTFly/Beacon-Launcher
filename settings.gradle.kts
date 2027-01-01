@@ -28,5 +28,6 @@ include(
     ":infrastructure:accounts",
     ":infrastructure:download",
     ":infrastructure:launch",
+    ":infrastructure:catalog",
 )
 

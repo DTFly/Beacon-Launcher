@@ -215,6 +215,13 @@ class MinecraftFileCompleterTest {
         )
         assertEquals(
             listOf(
+                "https://bmclapi2.bangbang93.com/v1/packages/hash/1.21.1.json",
+                "https://piston-meta.mojang.com/v1/packages/hash/1.21.1.json",
+            ),
+            minecraftDownloadSources("https://piston-meta.mojang.com/v1/packages/hash/1.21.1.json"),
+        )
+        assertEquals(
+            listOf(
                 "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/1.0/forge-1.0.jar",
                 "https://maven.minecraftforge.net/net/minecraftforge/forge/1.0/forge-1.0.jar",
             ),

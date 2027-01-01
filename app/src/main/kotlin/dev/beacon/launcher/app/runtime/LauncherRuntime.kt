@@ -1,9 +1,11 @@
 package dev.beacon.launcher.app.runtime
 
 import dev.beacon.launcher.app.config.MicrosoftClientConfiguration
+import dev.beacon.launcher.app.config.ContentProviderConfiguration
 import dev.beacon.launcher.app.logging.LauncherLog
 import dev.beacon.launcher.app.startup.StartupOptions
 import dev.beacon.launcher.app.state.AccountController
+import dev.beacon.launcher.app.state.CatalogController
 import dev.beacon.launcher.app.state.GameLaunchController
 import dev.beacon.launcher.app.state.GameLaunchState
 import dev.beacon.launcher.app.state.MinecraftController
@@ -11,11 +13,16 @@ import dev.beacon.launcher.app.state.MinecraftEnvironmentState
 import dev.beacon.launcher.app.window.WindowShellConfigStore
 import dev.beacon.launcher.core.domain.launch.LaunchGame
 import dev.beacon.launcher.core.model.account.AccountSummary
+import dev.beacon.launcher.core.model.catalog.CatalogInstallTarget
+import dev.beacon.launcher.core.model.catalog.CatalogLoader
 import dev.beacon.launcher.core.model.config.InstanceSettings
+import dev.beacon.launcher.core.model.config.VersionIsolationMode
 import dev.beacon.launcher.core.model.launch.GameLaunchOptions
 import dev.beacon.launcher.core.model.launch.GameLaunchRequest
 import dev.beacon.launcher.core.model.version.VersionSummary
+import dev.beacon.launcher.core.model.version.VersionLoader
 import dev.beacon.launcher.infrastructure.accounts.DefaultAccountService
+import dev.beacon.launcher.infrastructure.catalog.DefaultCatalogService
 import dev.beacon.launcher.infrastructure.download.FileDownloadEngine
 import dev.beacon.launcher.infrastructure.launch.MinecraftFileCompleter
 import dev.beacon.launcher.infrastructure.launch.MinecraftGameLauncher
@@ -41,6 +48,7 @@ internal class LauncherRuntime(
     private val launcherLog = LauncherLog(dataDirectory().resolve("logs"))
     private val accountService = DefaultAccountService(MicrosoftClientConfiguration.CLIENT_ID)
     private var downloadEngine: FileDownloadEngine? = null
+    private var catalogControllerInstance: CatalogController? = null
     private var gameLaunchController: GameLaunchController? = null
     private var gameLaunchCollector: Job? = null
     private val _gameLaunchState = MutableStateFlow<GameLaunchState>(GameLaunchState.Idle)
@@ -147,13 +155,61 @@ internal class LauncherRuntime(
 
     override fun close() {
         gameLaunchCollector?.cancel()
+        catalogControllerInstance?.close()
+        catalogControllerInstance = null
         downloadEngine?.close()
         scope.cancel()
     }
 
+    fun catalogController(): CatalogController = catalogControllerInstance
+        ?: CatalogController(
+            service = DefaultCatalogService(
+                downloadEngine = ensureDownloadEngine(),
+                curseForgeApiKey = ContentProviderConfiguration.CURSEFORGE_API_KEY,
+            ),
+            scope = scope,
+            launcherLog = launcherLog,
+            onMinecraftChanged = ::refreshMinecraft,
+        ).also { catalogControllerInstance = it }
+
+    fun catalogInstallTarget(
+        minecraftDirectory: String,
+        selectedVersion: VersionSummary?,
+    ): CatalogInstallTarget {
+        val settings = selectedVersion
+            ?.let { configStore.currentConfig()?.game?.settingsForInstance(it.folderName) }
+            ?: configStore.currentConfig()?.game?.defaultInstanceSettings()
+            ?: InstanceSettings()
+        return CatalogInstallTarget(
+            minecraftDirectory = minecraftDirectory,
+            dataDirectory = dataDirectory().toString(),
+            instanceFolderName = selectedVersion?.folderName.orEmpty(),
+            versionIsolationEnabled = settings.versionIsolation == VersionIsolationMode.ENABLED,
+            minecraftVersion = selectedVersion?.minecraftVersion
+                ?: selectedVersion?.inheritsFrom?.value,
+            loaders = selectedVersion?.loaders.orEmpty().mapNotNull { loader ->
+                when (loader) {
+                    VersionLoader.FORGE -> CatalogLoader.FORGE
+                    VersionLoader.NEOFORGE -> CatalogLoader.NEOFORGE
+                    VersionLoader.FABRIC -> CatalogLoader.FABRIC
+                    VersionLoader.QUILT -> CatalogLoader.QUILT
+                    else -> null
+                }
+            },
+        )
+    }
+
+    fun refreshMinecraft() {
+        val config = configStore.currentConfig() ?: return
+        minecraftController.scan(
+            configuredDirectory = config.game.gameDirectory,
+            launcherDirectory = options.launcherDirectory,
+        )
+    }
+
     private fun ensureGameLaunchController(): GameLaunchController {
         gameLaunchController?.let { return it }
-        val engine = FileDownloadEngine().also { downloadEngine = it }
+        val engine = ensureDownloadEngine()
         val controller = GameLaunchController(
             launchGame = LaunchGame(
                 accountService = accountService,
@@ -171,5 +227,8 @@ internal class LauncherRuntime(
     }
 
     private fun dataDirectory(): Path = PathStandards.normalize(options.dataDirectory)
+
+    private fun ensureDownloadEngine(): FileDownloadEngine = downloadEngine
+        ?: FileDownloadEngine().also { downloadEngine = it }
 
 }

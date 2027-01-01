@@ -123,7 +123,29 @@ internal fun BeaconApp(
                     }
                 },
             )
-            AppPage.DOWNLOADS -> DownloadsPage()
+            AppPage.DOWNLOADS -> {
+                val catalogController = remember(runtime) { runtime.catalogController() }
+                val catalogSearch by catalogController.searchState.collectAsState()
+                val catalogDownload by catalogController.downloadState.collectAsState()
+                DownloadsPage(
+                    selectedInstance = selectedVersion,
+                    environmentReady = environment is MinecraftEnvironmentState.Ready,
+                    searchState = catalogSearch,
+                    downloadState = catalogDownload,
+                    onSearch = catalogController::search,
+                    onDownload = { entry ->
+                        val ready = environment as? MinecraftEnvironmentState.Ready
+                        if (ready != null) {
+                            catalogController.download(
+                                entry = entry,
+                                target = runtime.catalogInstallTarget(ready.directory, selectedVersion),
+                            )
+                        }
+                    },
+                    onCancelDownload = catalogController::cancelDownload,
+                    onDismissDownload = catalogController::clearDownloadFeedback,
+                )
+            }
             AppPage.MULTIPLAYER -> MultiplayerPage()
             AppPage.SETTINGS -> SettingsPage()
             AppPage.MORE -> MorePage()

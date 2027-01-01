@@ -1,6 +1,8 @@
 package dev.beacon.launcher.app.ui.component
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +27,7 @@ internal data class SectionNavigationItem<T>(
     val value: T,
     val label: String,
     val icon: String,
+    val dividerBefore: Boolean = false,
 )
 
 @Composable
@@ -43,6 +46,21 @@ internal fun <T> SectionNavigationCard(
             modifier = Modifier.padding(8.dp),
         ) {
             items.forEach { item ->
+                if (item.dividerBefore) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(BeaconColors.Border),
+                        )
+                    }
+                }
                 val selectedItem = item.value == selected
                 val interactionSource = remember(item.value) { MutableInteractionSource() }
                 val selectedColor = BeaconColors.Accent.copy(alpha = 0.10f)
