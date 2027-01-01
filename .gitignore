@@ -13,6 +13,11 @@
 !/gradlew.bat
 !/settings.gradle.kts
 
+# GitHub Actions release workflow.
+!/.github/
+!/.github/workflows/
+!/.github/workflows/release.yml
+
 # Build configuration and dependencies.
 !/.cargo/
 !/.cargo/config.toml

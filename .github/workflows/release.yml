@@ -1,0 +1,111 @@
+name: Release Windows portable
+
+on:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Validate release configuration
+        shell: pwsh
+        env:
+          RELEASE_MICROSOFT_CLIENT_ID: ${{ secrets.BEACON_MICROSOFT_CLIENT_ID }}
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          if ($env:GITHUB_REF_NAME -notmatch '^v[0-9A-Za-z][0-9A-Za-z._-]*$') {
+              throw "Release tags must start with v and contain only letters, digits, dots, underscores or hyphens."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:RELEASE_MICROSOFT_CLIENT_ID)) {
+              throw "GitHub Actions secret BEACON_MICROSOFT_CLIENT_ID is missing."
+          }
+
+          & git grep --fixed-strings --quiet -e $env:RELEASE_MICROSOFT_CLIENT_ID HEAD --
+          if ($LASTEXITCODE -eq 0) {
+              throw "BEACON_MICROSOFT_CLIENT_ID is present in committed source."
+          }
+          if ($LASTEXITCODE -ne 1) {
+              throw "Unable to verify that BEACON_MICROSOFT_CLIENT_ID is absent from committed source."
+          }
+
+      - name: Run tests
+        shell: pwsh
+        env:
+          BEACON_MICROSOFT_CLIENT_ID: ${{ secrets.BEACON_MICROSOFT_CLIENT_ID }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          & .\gradlew.bat test --no-daemon --console=plain
+          if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+          }
+
+      - name: Build portable executable
+        shell: pwsh
+        env:
+          BEACON_MICROSOFT_CLIENT_ID: ${{ secrets.BEACON_MICROSOFT_CLIENT_ID }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          & .\packaging\windows\build-portable.ps1
+
+      - name: Create checksum and verify source tree
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $executable = "dist/BeaconLauncher.exe"
+          if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
+              throw "Release executable was not produced."
+          }
+
+          $hash = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  BeaconLauncher.exe" | Set-Content -LiteralPath "$executable.sha256" -Encoding ascii
+
+          $changes = @(& git status --porcelain=v1 --untracked-files=all)
+          if ($LASTEXITCODE -ne 0) {
+              throw "Unable to inspect the source tree after the release build."
+          }
+          if ($changes.Count -ne 0) {
+              throw "The release build changed committed or unignored files:`n$($changes -join "`n")"
+          }
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          & gh release create $env:GITHUB_REF_NAME `
+              dist/BeaconLauncher.exe `
+              dist/BeaconLauncher.exe.sha256 `
+              --title $env:GITHUB_REF_NAME `
+              --generate-notes `
+              --verify-tag
+          if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+          }
