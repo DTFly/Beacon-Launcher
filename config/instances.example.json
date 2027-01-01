@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "gameDirectory": null,
+  "knownGameDirectories": [],
+  "memoryMegabytes": 2048,
+  "javaPath": null,
+  "versionIsolation": "enabled",
+  "autoJoinServer": null
+}

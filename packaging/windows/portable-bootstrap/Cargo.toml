@@ -1,0 +1,16 @@
+[package]
+name = "beacon-launcher-bootstrap"
+version = "0.1.0"
+edition = "2024"
+build = "build.rs"
+
+[dependencies]
+sha2 = "0.11.3"
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

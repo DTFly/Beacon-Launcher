@@ -1,0 +1,86 @@
+# Default deny: only explicitly whitelisted source and build files may be tracked.
+/*
+
+# Public project metadata and build configuration.
+!/.gitignore
+!/.editorconfig
+!/README.md
+!/LICENSE
+!/LICENSE.*
+!/build.gradle.kts
+!/gradle.properties
+!/gradlew
+!/gradlew.bat
+!/settings.gradle.kts
+
+# Build configuration and dependencies.
+!/.cargo/
+!/.cargo/config.toml
+!/gradle/
+!/packaging/
+
+# Source modules and public examples.
+!/app/
+!/core/
+!/infrastructure/
+!/library/
+!/config/
+/config/*
+!/config/*.example.json
+
+# Never version internal docs, planning material, or AI collaboration rules.
+*.md
+!/README.md
+/docs/
+/AGENTS.md
+**/AGENTS.md
+CLAUDE.md
+GEMINI.md
+*.prompt.md
+*-rules.md
+*-plan.md
+*-roadmap.md
+/.cursor/
+/.claude/
+/.codex/
+/.windsurf/
+/plans/
+/planning/
+/roadmaps/
+/notes/
+
+# Local configuration, credentials and runtime data.
+local.properties
+**/local.properties
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+.bl/
+.minecraft/
+
+# IDE, build, package and Cargo outputs.
+.gradle/
+.kotlin/
+.idea/
+*.iml
+out/
+dist/
+**/build/
+**/target/
+**/bin/
+**/obj/
+*.log
+*.tmp
+*.class
+*.exe
+*.dll
+*.zip
+*.jar
+!/gradle/wrapper/gradle-wrapper.jar
+
+# OS metadata.
+.DS_Store
+Thumbs.db

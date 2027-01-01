@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "appearance": {
+    "theme": "system"
+  },
+  "window": {
+    "width": 1200,
+    "height": 800
+  },
+  "selectedInstanceId": null,
+  "selectedAccountId": null
+}

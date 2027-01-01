@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "instanceId": "Example Instance",
+  "memoryMegabytes": 4096,
+  "javaPath": null,
+  "versionIsolation": "enabled",
+  "autoJoinServer": null
+}
